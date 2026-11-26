@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor Dashboard</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/theme.js"></script>
+<style>
+.page.wide { max-width: 1180px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.stack > * { min-width: 0; }
+
+/* status colours are reserved: always paired with an icon and a label */
+.viz { --st-good: #0ca30c; --st-warn: #fab219; --st-bad: #d03b3b; --st-na: #898781; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.kpi { padding: 16px 18px; border-radius: 16px; background: var(--surface); border: 2px solid var(--line); box-shadow: var(--shadow); }
+.kpi .lbl { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.kpi .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; flex: none; }
+.kpi .val { font-size: 34px; font-weight: 800; line-height: 1.15; margin-top: 4px; }
+.kpi .note { color: var(--muted); font-size: 13px; }
+
+.wl-head { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+.wl-head h2 { margin: 0; font-size: 20px; }
+.wl-head .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.btnrow { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; }
+.btn.ghost:hover:not(:disabled) { border-color: var(--brand2); box-shadow: none; }
+.btn.small { padding: 8px 14px; min-height: 38px; font-size: 14px; }
+.btn.danger { background: transparent; color: var(--bad); border: 1.5px solid var(--bad-bg); box-shadow: none; }
+.due-banner { margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+.capbox { margin-top: 18px; }
+.sub2 { color: var(--muted); font-size: 12.5px; }
+.due-flag { color: var(--warn); font-weight: 700; font-size: 12.5px; }
+.err-note { color: var(--bad); font-size: 12.5px; margin-top: 2px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.strip { display: flex; gap: 3px; align-items: center; }
+.strip i { width: 12px; height: 18px; border-radius: 3px; display: inline-block; background: var(--st-na); outline: none; }
+.strip i:focus-visible { outline: 2px solid var(--accent); }
+.strip i.s-good { background: var(--st-good); } .strip i.s-warn { background: var(--st-warn); } .strip i.s-bad { background: var(--st-bad); }
+
+.page table { min-width: 860px; font-size: 14px; }
+.page th, .page td { padding: 10px 9px; }
+.page th { white-space: normal; }
+
+#tip {
+  position: fixed; z-index: 50; pointer-events: none; padding: 8px 12px; border-radius: 10px; font-size: 13px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); max-width: 240px;
+}
+#tip strong { display: block; font-size: 15px; }
+#tip span { color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Smart Vendor Validation &amp; TAX Insights Agent home">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L15.5 9.5"/></svg></div>
+    <span>Smart Vendor Validation &amp; TAX Insights Agent</span>
+  </a>
+  <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</a>
+</header>
+
+<main class="page wide">
+  <div class="page-head">
+    <div class="icon" aria-hidden="true" style="background:linear-gradient(135deg,#D9468F,#8E1F5B);box-shadow:0 10px 24px rgba(217,70,143,.4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.500"/><rect x="14" y="3" width="7" height="5" rx="1.500"/><rect x="14" y="12" width="7" height="9" rx="1.500"/><rect x="3" y="16" width="7" height="5" rx="1.500"/></svg></div>
+    <div>
+      <h1>Vendor Dashboard <span class="beta">Beta</span></h1>
+      <p>Vendors you add by GSTIN, with their latest GST status. Beta: each check needs a CAPTCHA typed by you, because no GST API access is available.</p>
+    </div>
+  </div>
+
+  <div class="stack viz">
+    <section class="panel">
+      <div class="wl-head">
+        <div><h2 data-info="Vendors you added by GSTIN. Each one is checked daily from 8:00 AM.">Watched vendors</h2><div class="sub" id="wlSched"></div></div>
+        <div class="btnrow">
+          <button class="btn small" id="checkDue" type="button" data-info="Checks every vendor that has not been checked since 8:00 AM today. You type a CAPTCHA for each." data-info-name="Check due">Check due</button>
+          <button class="btn small ghost" id="hardRefresh" type="button" data-info="Re-checks every watched vendor right now, even if it was already checked today. You type a CAPTCHA for each.">Hard refresh all</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="f" data-info="Enter a vendor's 15-character GSTIN to add it to your watchlist. You will be asked for a CAPTCHA to fetch its first status.">Add a vendor by GSTIN
+          <input type="text" id="wlGstin" maxlength="15" placeholder="27AAACR5055K1Z7" autocomplete="off">
+        </label>
+        <button class="btn" id="wlAdd" type="button" data-info="Adds the GSTIN to your watchlist and starts its first status check.">Add vendor</button>
+      </div>
+      <div class="muted" style="margin-top:10px;font-size:14px">The GST portal asks for a CAPTCHA on every check, so each check is completed by you below. Vendors become due every day at 8:00 AM, and "Check due" starts the due checks.</div>
+      <div id="wlMsg" role="status" aria-live="polite"></div>
+      <div class="due-banner" id="dueBanner" hidden></div>
+
+      <div class="capbox captcha" id="capPanel" hidden>
+        <div id="capTitle" style="font-weight:700;margin-bottom:10px"></div>
+        <img id="capImg" alt="CAPTCHA image from the GST portal" width="220">
+        <div class="row">
+          <label class="f" data-info="Type the characters shown in the image exactly as you see them. If the portal rejects it, a new image appears.">Type the characters shown
+            <input type="text" id="capText" autocomplete="off" style="text-transform:none">
+          </label>
+          <button class="btn" id="capSubmit" type="button" data-info="Sends the GSTIN and your CAPTCHA to the GST portal and saves the result.">Check status</button>
+          <button class="btn ghost small" id="capSkip" type="button" data-info="Skips this vendor for now. It stays due for another check.">Skip this vendor</button>
+          <button class="linkbtn" id="capStop" type="button" data-info="Stops the current round of checks. Vendors not yet checked stay due.">Stop</button>
+        </div>
+        <div id="capMsg" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="kpis" id="wlKpis" style="margin-top:20px"></div>
+      <div class="row" style="margin-top:18px;align-items:end">
+        <label class="f" data-info="Type part of a vendor's name, GSTIN or status to narrow the list below.">Search watched vendors
+          <input type="search" id="wlSearch" placeholder="Name, GSTIN or status (for example Active)" autocomplete="off">
+        </label>
+        <span class="muted" id="wlCount" style="padding-bottom:12px" aria-live="polite"></span>
+      </div>
+      <div class="tablewrap" style="margin-top:10px"><table>
+        <thead><tr><th data-info="The legal name reported by the GST portal, and the GSTIN.">Vendor</th><th data-info="The latest registration status from the GST portal.">Status</th><th data-info="When the portal was last queried. Due today means it needs a new check.">Last checked</th><th data-info="One square per daily check: green is Active, amber is Suspended, red is not active.">Last 14 checks</th><th data-info="Check now re-checks one vendor. Remove deletes it and its history.">Actions</th></tr></thead>
+        <tbody id="wlRows"></tbody>
+      </table></div>
+      <div id="wlEmpty" class="muted" style="margin-top:12px" hidden>No vendors yet. Add one by its GSTIN above.</div>
+      <div id="wlNoMatch" class="muted" style="margin-top:12px" hidden>No watched vendor matches your search.</div>
+    </section>
+  </div>
+</main>
+<footer>Runs locally on your machine</footer>
+
+<script src="/assets/common.js"></script>
+<script>
+/* Watchlist: vendors added by GSTIN, checked daily from 8:00 AM. The CAPTCHA is always typed by the user. */
+(function () {
+  "use strict";
+  var $ = VT.$;
+  var wl = null, queue = [], total = 0, idx = 0, curr = "", sid = null, busy = false, done = 0, failed = 0;
+
+  function fmt(iso) {
+    return iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Never";
+  }
+  var autoStarted = false;   // opening the page starts today's due checks once
+  function load() {
+    return VT.post("/api/watchlist/list").then(function (d) {
+      wl = d; render();
+      if (!autoStarted) {
+        autoStarted = true;
+        var due = wl.vendors.filter(function (v) { return v.due; }).map(function (v) { return v.gstin; });
+        if (due.length && !busy) startQueue(due);
+      }
+    }).catch(function (e) { VT.note("wlMsg", e.message, true); });
+  }
+
+  function badge(status) {
+    var cls = status === "Active" ? "b-good" : (status === "Pending" ? "b-na" : (status === "Suspended" ? "b-warn" : "b-bad"));
+    var icon = status === "Active" ? "✓ " : (status === "Pending" ? "– " : (status === "Suspended" ? "! " : "✕ "));
+    var s = document.createElement("span"); s.className = "badge " + cls; s.textContent = icon + status; return s;
+  }
+  function stripClass(s) { return s === "Active" ? "s-good" : (s === "Suspended" ? "s-warn" : (s === "Pending" || s === "Unknown" ? "" : "s-bad")); }
+
+  function render() {
+    var s = wl.summary, vendors = wl.vendors;
+    var hr = wl.schedule.hour, hrText = (hr % 12 || 12) + ":00 " + (hr < 12 ? "AM" : "PM");
+    $("wlSched").textContent = "Checked daily from " + hrText + " · next due " + fmt(wl.schedule.next_run);
+    $("checkDue").textContent = "Check due" + (s.due ? " (" + s.due + ")" : "");
+    $("checkDue").disabled = busy || !s.due;
+    $("hardRefresh").disabled = busy || !s.total;
+    $("dueBanner").hidden = !s.due || busy;
+    $("dueBanner").textContent = s.due + (s.due === 1 ? " vendor is" : " vendors are") + " due for today's check. Click \"Check due\" to continue.";
+    $("wlEmpty").hidden = vendors.length > 0;
+
+    var kp = $("wlKpis"); kp.replaceChildren();
+    function tile(label, value, note, icon, color) {
+      var d = document.createElement("div"); d.className = "kpi";
+      var l = document.createElement("div"); l.className = "lbl";
+      if (icon) { var ic = document.createElement("span"); ic.className = "ic"; ic.textContent = icon; ic.style.background = color; ic.setAttribute("aria-hidden", "true"); l.appendChild(ic); }
+      l.appendChild(document.createTextNode(label));
+      var v = document.createElement("div"); v.className = "val"; v.textContent = value;
+      var n = document.createElement("div"); n.className = "note"; n.textContent = note;
+      d.append(l, v, n); kp.appendChild(d);
+    }
+    tile("Watched vendors", s.total, "on the watchlist", null);
+    tile("Active", s.active, "registration active", "✓", "var(--st-good)");
+    tile("Not active", s.not_active, "cancelled, suspended or inactive", "✕", "var(--st-bad)");
+    tile("Waiting for first check", s.pending, "no status yet", "–", "var(--st-na)");
+
+    var q = ($("wlSearch").value || "").trim().toLowerCase(), shown = vendors;
+    if (q) shown = vendors.filter(function (v) { return [v.legal_name, v.trade_name, v.gstin, v.status].join(" ").toLowerCase().indexOf(q) !== -1; });
+    $("wlCount").textContent = vendors.length ? (q ? "Showing " + shown.length + " of " + vendors.length : vendors.length + (vendors.length === 1 ? " vendor" : " vendors")) : "";
+    $("wlNoMatch").hidden = !(vendors.length && !shown.length);
+    var body = $("wlRows"); body.replaceChildren();
+    shown.forEach(function (v) {
+      var tr = document.createElement("tr");
+      var tdV = document.createElement("td");
+      var nm = document.createElement("b"); nm.textContent = v.legal_name || "Not checked yet";
+      var g = document.createElement("div"); g.className = "sub2 mono"; g.textContent = v.gstin;
+      tdV.append(nm, g);
+      var tdS = document.createElement("td"); tdS.appendChild(badge(v.status));
+      if (v.last_error) { var er = document.createElement("div"); er.className = "err-note"; er.textContent = v.last_error; tdS.appendChild(er); }
+      var tdL = document.createElement("td"); tdL.textContent = fmt(v.last_checked);
+      if (v.due && v.status !== "Pending") { var df = document.createElement("div"); df.className = "due-flag"; df.textContent = "Due today"; tdL.appendChild(df); }
+      var tdH = document.createElement("td");
+      var hist = (v.history || []).slice(-14);
+      if (!hist.length) { tdH.className = "muted"; tdH.textContent = "No history yet"; }
+      else {
+        var st = document.createElement("div"); st.className = "strip"; st.setAttribute("role", "list");
+        hist.forEach(function (h) {
+          var i = document.createElement("i"); i.className = stripClass(h.status); i.tabIndex = 0; i.setAttribute("role", "listitem");
+          i.setAttribute("aria-label", h.date + ": " + h.status);
+          VT.bindTip(i, h.status, h.date);
+          st.appendChild(i);
+        });
+        tdH.appendChild(st);
+      }
+      var tdA = document.createElement("td"); var box = document.createElement("div"); box.className = "actions";
+      function act(label, cls, name) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn small " + cls; b.textContent = label;
+        b.dataset.act = name; b.dataset.g = v.gstin; b.disabled = busy; box.appendChild(b);
+      }
+      act("Check now", "ghost", "check"); act("Remove", "danger", "remove");
+      tdA.appendChild(box);
+      tr.append(tdV, tdS, tdL, tdH, tdA);
+      body.appendChild(tr);
+    });
+  }
+
+  // ---- add / remove / check-now ----
+  $("wlSearch").addEventListener("input", function () { if (wl) render(); });
+  $("wlAdd").addEventListener("click", function () {
+    var g = $("wlGstin").value.trim().toUpperCase();
+    if (g.length !== 15) { VT.note("wlMsg", "Enter a 15-character GSTIN.", true); return; }
+    $("wlAdd").disabled = true;
+    VT.post("/api/watchlist/add", { gstin: g }).then(function (j) {
+      $("wlGstin").value = "";
+      VT.note("wlMsg", j.created ? "Added to the watchlist. Enter the CAPTCHA below to fetch its first status."
+                                  : "That vendor is already on the watchlist. Re-checking it now.");
+      return load().then(function () { startQueue([j.entry.gstin]); });
+    }).catch(function (e) { VT.note("wlMsg", e.message, true); })
+      .then(function () { $("wlAdd").disabled = false; });
+  });
+  $("wlGstin").addEventListener("keydown", function (e) { if (e.key === "Enter") $("wlAdd").click(); });
+
+  $("wlRows").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]"); if (!b || busy) return;
+    var g = b.dataset.g;
+    if (b.dataset.act === "check") { startQueue([g]); return; }
+    if (window.confirm("Remove " + g + " from the watchlist? Its history will be deleted.")) {
+      VT.post("/api/watchlist/remove", { gstin: g }).then(load).catch(function (er) { VT.note("wlMsg", er.message, true); });
+    }
+  });
+  $("checkDue").addEventListener("click", function () {
+    startQueue(wl.vendors.filter(function (v) { return v.due; }).map(function (v) { return v.gstin; }));
+  });
+  $("hardRefresh").addEventListener("click", function () {
+    var n = wl.vendors.length;
+    if (!n) return;
+    if (window.confirm("Hard refresh will re-check all " + n + " vendor(s) now, even if already checked today. You will type a CAPTCHA for each. Continue?")) {
+      startQueue(wl.vendors.map(function (v) { return v.gstin; }));
+    }
+  });
+
+  // ---- CAPTCHA queue: one vendor at a time, the user types each CAPTCHA ----
+  function startQueue(list) {
+    if (busy || !list.length) return;
+    queue = list.slice(); total = queue.length; idx = 0; done = 0; failed = 0; busy = true;
+    $("capPanel").hidden = false;
+    render();
+    next();
+  }
+  function next() {
+    if (!queue.length) { finish(); return; }
+    curr = queue.shift(); idx++;
+    $("capTitle").textContent = "Checking " + idx + " of " + total + " · " + curr;
+    VT.note("capMsg", "");
+    fetchCaptcha();
+  }
+  function fetchCaptcha() {
+    $("capImg").removeAttribute("src"); $("capText").value = "";
+    VT.post("/api/gst/captcha").then(function (j) { sid = j.sessionId; $("capImg").src = j.image; $("capText").focus(); })
+      .catch(function (e) { VT.note("capMsg", e.message, true); });
+  }
+  $("capSubmit").addEventListener("click", function () {
+    var cap = $("capText").value.trim();
+    if (!cap) { VT.note("capMsg", "Type the CAPTCHA characters first.", true); return; }
+    $("capSubmit").disabled = true; VT.note("capMsg", "Checking...");
+    VT.post("/api/gst/status", { sessionId: sid, gstin: curr, captcha: cap, watch: true }).then(function (j) {
+      if (j.captchaRejected) { sid = j.sessionId; $("capImg").src = j.image; $("capText").value = ""; VT.note("capMsg", "That CAPTCHA was not accepted. Try the new image.", true); return; }
+      if (j.result.status === "Unknown") failed++; else done++;
+      load(); next();
+    }).catch(function (e) { VT.note("capMsg", e.message, true); })
+      .then(function () { $("capSubmit").disabled = false; });
+  });
+  $("capText").addEventListener("keydown", function (e) { if (e.key === "Enter") $("capSubmit").click(); });
+  $("capSkip").addEventListener("click", function () { failed++; next(); });
+  $("capStop").addEventListener("click", function () { queue = []; finish(); });
+  function finish() {
+    busy = false; $("capPanel").hidden = true;
+    VT.note("wlMsg", done + " checked" + (failed ? ", " + failed + " not confirmed (skipped or not found on the portal)" : "") + ".");
+    load();
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

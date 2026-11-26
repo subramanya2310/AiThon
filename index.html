@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Vendor Validation &amp; TAX Insights Agent</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: indigo header band, KPI filter row, alerts, invoice table, detail panel below. Amber accent from the poster. */
+:root {
+  --bg: #F6F4FA; --surface: #FFFFFF; --ink: #1B1B3A; --muted: #55557A; --line: #D9D6E8;
+  --brand: #2E2A7A; --brand-ink: #F6F4FA; --brand-muted: #CFCBF3;
+  --accent: #F2A33A; --accent-ink: #3A2400;
+  --good: #1B7F5F; --good-bg: #DDF2EA; --warn: #8A5200; --warn-bg: #FCEBCB;
+  --bad: #B3261E; --bad-bg: #FBE0DD; --info: #2E2A7A; --info-bg: #E6E4F8;
+  --na: #55557A; --na-bg: #ECEAF4;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12122A; --surface: #1C1C3C; --ink: #ECEAF8; --muted: #A9A8CC; --line: #34345E;
+  --brand: #1F1C55; --brand-ink: #F6F4FA; --brand-muted: #BDB9EE;
+  --accent: #F2A33A; --accent-ink: #3A2400;
+  --good: #6FD3AE; --good-bg: #123A2E; --warn: #F2B866; --warn-bg: #3F2E0E;
+  --bad: #FF9C93; --bad-bg: #44181A; --info: #BDB9EE; --info-bg: #2A2760;
+  --na: #A9A8CC; --na-bg: #2A2A4E; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12122A; --surface: #1C1C3C; --ink: #ECEAF8; --muted: #A9A8CC; --line: #34345E;
+  --brand: #1F1C55; --brand-ink: #F6F4FA; --brand-muted: #BDB9EE;
+  --accent: #F2A33A; --accent-ink: #3A2400;
+  --good: #6FD3AE; --good-bg: #123A2E; --warn: #F2B866; --warn-bg: #3F2E0E;
+  --bad: #FF9C93; --bad-bg: #44181A; --info: #BDB9EE; --info-bg: #2A2760;
+  --na: #A9A8CC; --na-bg: #2A2A4E; color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { background: var(--brand); color: var(--brand-ink); padding-block: 28px 22px; border-bottom: 6px solid var(--accent); }
+header.top h1 { font-family: var(--display); font-stretch: 110%; font-weight: 800; font-size: clamp(24px, 4.6vw, 38px); line-height: 1.08; letter-spacing: -0.015em; margin: 0 0 8px; text-wrap: balance; }
+header.top p { margin: 0; color: var(--brand-muted); max-width: 46em; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; padding-block: 18px 6px; }
+label.f { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+input[type=date], select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 40px; }
+button { font: inherit; cursor: pointer; border-radius: 6px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+button:hover { border-color: var(--brand); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: 10px; overflow-x: auto; }
+.tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; font-weight: 500; color: var(--muted); }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
+main { padding-block: 20px 48px; display: grid; gap: 22px; }
+h2 { font-family: var(--display); font-stretch: 106%; font-weight: 750; font-size: 20px; margin: 0 0 10px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { text-align: left; display: grid; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; border-left-width: 5px; }
+.kpi b { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 13px; color: var(--muted); }
+.kpi[aria-pressed=true] { outline: 2px solid var(--brand); outline-offset: 1px; }
+.k-good { border-left-color: var(--good); } .k-warn { border-left-color: var(--warn); } .k-bad { border-left-color: var(--bad); } .k-na { border-left-color: var(--na); } .k-all { border-left-color: var(--brand); }
+
+.alerts { display: grid; gap: 8px; }
+.alert { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); border-radius: 8px; padding: 10px 14px; }
+.alert.late { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+.alert b { font-weight: 600; }
+.alert .mono { font-family: var(--mono); font-size: 13px; }
+.alert button { margin-left: auto; min-height: 32px; padding: 4px 10px; }
+.clear { color: var(--good); background: var(--good-bg); border: 1px solid var(--good); border-radius: 8px; padding: 10px 14px; }
+
+.scroll { overflow-x: auto; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; min-width: 720px; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+thead th { background: var(--info-bg); color: var(--info); font-weight: 600; font-size: 13px; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr.row { cursor: pointer; }
+tbody tr.row:hover td { background: var(--info-bg); }
+tbody tr.sel td { background: var(--info-bg); }
+td.num, th.num { text-align: right; }
+.mono { font-family: var(--mono); font-size: 13px; }
+.sub { display: block; color: var(--muted); font-size: 12.5px; }
+.pill { display: inline-block; font-family: var(--display); font-weight: 750; font-size: 13px; padding: 3px 9px; border-radius: 4px; border: 1.5px solid; white-space: nowrap; }
+.p-good { background: var(--good-bg); color: var(--good); border-color: var(--good); }
+.p-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.p-bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+.p-na { background: var(--na-bg); color: var(--na); border-color: var(--na); }
+.flag { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--warn); background: var(--warn-bg); border-radius: 4px; padding: 1px 7px; }
+
+.detail { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; display: grid; gap: 16px; }
+.detail .head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.detail h3 { font-family: var(--display); margin: 0; font-size: 18px; font-weight: 750; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.cols > * { min-width: 0; }
+.cmp td, .cmp th { padding: 7px 10px; font-size: 13.5px; }
+.cmp { min-width: 0; }
+.diff td.v { color: var(--bad); font-weight: 600; }
+.note { background: var(--info-bg); color: var(--info); border-radius: 6px; padding: 10px 12px; font-size: 14px; }
+.email { width: 100%; min-height: 230px; font-family: var(--mono); font-size: 13px; line-height: 1.5; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 12px; resize: vertical; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.muted { color: var(--muted); }
+.drop { border: 2px dashed var(--line); border-radius: 8px; padding: 18px; background: var(--surface); display: grid; gap: 10px; }
+.guard { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; }
+.guard div { border-left: 4px solid var(--brand); padding-left: 12px; }
+.guard b { display: block; font-weight: 600; }
+.guard span { color: var(--muted); font-size: 14px; }
+footer { color: var(--muted); font-size: 13px; padding-block: 0 36px; }
+@media (prefers-reduced-motion: no-preference) { .detail { animation: rise .18s ease-out; } @keyframes rise { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } } }
+</style>
+
+<header class="top"><div class="wrap">
+  <h1>Smart Vendor Validation &amp; TAX Insights Agent</h1>
+  <p>Checks vendor GST status, matches IFS purchase invoices to vendor filings, and tells Finance which vendors to chase before the ITC review deadline. Prototype on sample data.</p>
+</div></header>
+
+<div class="wrap">
+  <div class="controls">
+    <label class="f" for="asof">Status as of
+      <input type="date" id="asof">
+    </label>
+    <label class="f" for="vsel">Vendor
+      <select id="vsel"><option value="">All vendors</option></select>
+    </label>
+    <span class="muted" id="srcnote"></span>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="t-recon" aria-selected="true" data-tab="recon">Reconciliation</button>
+    <button role="tab" id="t-vend" aria-selected="false" data-tab="vend">Vendor validation</button>
+    <button role="tab" id="t-data" aria-selected="false" data-tab="data">Data and rules</button>
+  </div>
+
+  <main>
+    <section id="p-recon" aria-labelledby="t-recon">
+      <div class="kpis" id="kpis" style="margin-bottom:18px"></div>
+      <h2>Deadline alerts</h2>
+      <div class="alerts" id="alerts" style="margin-bottom:22px"></div>
+      <h2>Tax invoices <span class="muted" style="font-weight:400;font-size:14px" id="count"></span></h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Invoice</th><th>Vendor</th><th class="num">Taxable (₹)</th><th class="num">Total (₹)</th><th>Status</th><th>Next step</th><th>ITC review by</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p class="muted" style="margin:8px 0 0;font-size:13px">Select an invoice to see the field-by-field comparison and a drafted vendor email.</p>
+      <div id="detail" style="margin-top:18px" aria-live="polite"></div>
+    </section>
+
+    <section id="p-vend" hidden aria-labelledby="t-vend">
+      <h2>Vendor validation before onboarding</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Vendor</th><th>GSTIN</th><th>GST status</th><th>MSME</th><th>Filing cycle</th><th>Result</th><th>Why</th></tr></thead>
+        <tbody id="vrows"></tbody>
+      </table></div>
+    </section>
+
+    <section id="p-data" hidden aria-labelledby="t-data">
+      <h2>Filing data</h2>
+      <div class="drop">
+        <div>Using <b id="srcname">sample vendor filing data</b>. To test with a Finance-provided file, choose a CSV with these columns:
+        <span class="mono">gstin, invoice_no, invoice_date, taxable_value, cgst, sgst</span> (dates as YYYY-MM-DD).</div>
+        <div class="row-actions">
+          <label class="f" for="file" style="display:inline-grid">Filing CSV<input type="file" id="file" accept=".csv,text/csv"></label>
+          <button id="reset">Use sample data</button>
+          <span id="uperr" class="muted" role="status"></span>
+        </div>
+      </div>
+      <h2 style="margin-top:24px">Rules the agent applies</h2>
+      <div class="guard">
+        <div><b>Vendor check</b><span>GSTIN format and mod-36 checksum, registration status, MSME with Udyam number. Result is Valid, Invalid, Not Applicable or Requires Review.</span></div>
+        <div><b>Matching</b><span>Invoices match on GSTIN and invoice number, then taxable value, CGST, SGST and date are compared (₹0.01 tolerance).</span></div>
+        <div><b>Filing cycle</b><span>Monthly filers are due on the 11th of the next month. Quarterly filers are due on the 13th after quarter end, so they stay Pending until then.</span></div>
+        <div><b>ITC review deadline</b><span>The 18th of the month after the invoice month, and never before the vendor's own due date. Alerts start 5 days before.</span></div>
+      </div>
+      <h2 style="margin-top:24px">Built with Finance in control</h2>
+      <div class="guard">
+        <div><b>A match is not an approval</b><span>Finance verifies the applicable tax rules before ITC is claimed.</span></div>
+        <div><b>Nothing is sent</b><span>Vendor emails are drafts to copy. The agent does not contact anyone.</span></div>
+        <div><b>No portal login</b><span>Live data would come from an authorised tax API, an approved provider or a file Finance provides.</span></div>
+        <div><b>Data stays in the page</b><span>Uploaded files are read in your browser and are not stored or sent anywhere.</span></div>
+      </div>
+    </section>
+  </main>
+  <footer>Sample data is illustrative, based on the ₹100 invoice example, and is not actual tax portal output. Rule dates are working assumptions to confirm with Finance.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var VENDORS = [
+    { vendor_id: "V001", name: "Alpha Medical Supplies", gstin: "27AAAAA0000A1Z2", gst_status: "Active", msme: "No", udyam_no: "", freq: "Monthly", email: "accounts@alpha-medical.example" },
+    { vendor_id: "V002", name: "Bravo Logistics", gstin: "29BBBBB1111B1ZJ", gst_status: "Active", msme: "Yes", udyam_no: "UDYAM-KA-01-0000001", freq: "Monthly", email: "billing@bravo-logistics.example" },
+    { vendor_id: "V003", name: "Cedar Packaging", gstin: "33CCCCC2222C1ZF", gst_status: "Active", msme: "No", udyam_no: "", freq: "Monthly", email: "finance@cedar-packaging.example" },
+    { vendor_id: "V004", name: "Delta Services", gstin: "07DDDDD3333D1ZV", gst_status: "Active", msme: "No", udyam_no: "", freq: "Quarterly", email: "ar@delta-services.example" },
+    { vendor_id: "V005", name: "Echo Traders", gstin: "24EEEEE4444E1ZK", gst_status: "Cancelled", msme: "No", udyam_no: "", freq: "Monthly", email: "sales@echo-traders.example" },
+    { vendor_id: "V006", name: "Foxtrot Freelance Design", gstin: "", gst_status: "", msme: "No", udyam_no: "", freq: "Monthly", email: "foxtrot@freelance.example" },
+    { vendor_id: "V007", name: "Golf Components", gstin: "29BBBBB1111B1ZK", gst_status: "Active", msme: "No", udyam_no: "", freq: "Monthly", email: "accounts@golf-components.example" },
+    { vendor_id: "V008", name: "Hotel Industrial", gstin: "19FFFFF5555F1ZW", gst_status: "Suspended", msme: "Yes", udyam_no: "", freq: "Monthly", email: "billing@hotel-industrial.example" }
+  ];
+  var INVOICES = [
+    { invoice_no: "INV/2026-27/0001", vendor_id: "V001", invoice_date: "2026-11-18", taxable_value: 100, cgst: 9, sgst: 9 },
+    { invoice_no: "INV/2026-27/0002", vendor_id: "V002", invoice_date: "2026-10-15", taxable_value: 100, cgst: 9, sgst: 9 },
+    { invoice_no: "INV/2026-27/0003", vendor_id: "V003", invoice_date: "2026-09-20", taxable_value: 5000, cgst: 450, sgst: 450 },
+    { invoice_no: "INV/2026-27/0004", vendor_id: "V004", invoice_date: "2026-11-05", taxable_value: 2500, cgst: 225, sgst: 225 },
+    { invoice_no: "INV/2026-27/0005", vendor_id: "V005", invoice_date: "2026-10-10", taxable_value: 1200, cgst: 108, sgst: 108 },
+    { invoice_no: "INV/2026-27/0006", vendor_id: "V006", invoice_date: "2026-10-12", taxable_value: 800, cgst: 0, sgst: 0 },
+    { invoice_no: "INV/2026-27/0007", vendor_id: "V007", invoice_date: "2026-10-22", taxable_value: 3000, cgst: 270, sgst: 270 },
+    { invoice_no: "INV/2026-27/0008", vendor_id: "V008", invoice_date: "2026-10-25", taxable_value: 1500, cgst: 135, sgst: 135 }
+  ];
+  var SAMPLE_FILINGS = [
+    { gstin: "27AAAAA0000A1Z2", invoice_no: "INV/2026-27/0001", invoice_date: "2026-11-18", taxable_value: 100, cgst: 9, sgst: 9 },
+    { gstin: "29BBBBB1111B1ZJ", invoice_no: "INV/2026-27/0002", invoice_date: "2026-10-15", taxable_value: 110, cgst: 9.9, sgst: 9.9 },
+    { gstin: "19FFFFF5555F1ZW", invoice_no: "INV/2026-27/0008", invoice_date: "2026-10-25", taxable_value: 1500, cgst: 135, sgst: 135 }
+  ];
+
+  var ALERT_DAYS = 5;
+  var CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  var GST_RE = /^[0-3][0-9][A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+  var state = { filings: SAMPLE_FILINGS, srcName: "sample vendor filing data", filter: "all", vendor: "", selected: null, drafts: {} };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var inr = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var money = function (n) { return inr.format(n); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var D = function (s) { var p = s.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); };
+  var iso = function (d) { return d.toISOString().slice(0, 10); };
+  var pretty = function (d) { return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }); };
+  var dayDiff = function (a, b) { return Math.round((a - b) / 86400000); };
+
+  /* ---- vendor validation ---- */
+  function checksum(first14) {
+    var t = 0, i, v;
+    for (i = 0; i < first14.length; i++) { v = CHARS.indexOf(first14[i]) * (i % 2 === 0 ? 1 : 2); t += Math.floor(v / 36) + (v % 36); }
+    return CHARS[(36 - (t % 36)) % 36];
+  }
+  function gstinOk(g) { return GST_RE.test(g) && checksum(g.slice(0, 14)) === g[14]; }
+  function validateVendor(v) {
+    var g = (v.gstin || "").trim().toUpperCase(), why = [];
+    if (!g) return { result: "Not Applicable", why: ["Vendor is not GST-registered (no GSTIN on file)"] };
+    if (!gstinOk(g)) return { result: "Invalid", why: ["GSTIN fails format or checksum validation"] };
+    if (v.gst_status === "Cancelled" || v.gst_status === "Inactive") return { result: "Invalid", why: ["GST registration is " + v.gst_status.toLowerCase()] };
+    if (v.gst_status !== "Active") why.push("GST registration status is " + (v.gst_status || "unknown").toLowerCase());
+    if (v.msme === "Yes" && !v.udyam_no) why.push("Marked MSME but no Udyam registration number on file");
+    return why.length ? { result: "Requires Review", why: why } : { result: "Valid", why: ["GSTIN valid and registration active"] };
+  }
+
+  /* ---- deadlines ---- */
+  function dueDate(invDate, freq) {
+    var d = D(invDate), y = d.getUTCFullYear(), m = d.getUTCMonth();
+    if (freq === "Quarterly") { var qe = Math.floor(m / 3) * 3 + 2; return new Date(Date.UTC(y, qe + 1, 13)); }
+    return new Date(Date.UTC(y, m + 1, 11));
+  }
+  function reviewDeadline(invDate, freq) {
+    var d = D(invDate), r = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 18)), due = dueDate(invDate, freq);
+    if (r <= due) r = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth() + 1, 18));
+    return r;
+  }
+
+  /* ---- reconciliation ---- */
+  var near = function (a, b) { return Math.abs(a - b) < 0.015; };
+  function reconcile(asOf) {
+    var byId = {}; VENDORS.forEach(function (v) { byId[v.vendor_id] = v; });
+    var index = {};
+    state.filings.forEach(function (f) { index[(f.gstin || "").toUpperCase() + "|" + (f.invoice_no || "").toUpperCase()] = f; });
+    return INVOICES.map(function (inv) {
+      var v = byId[inv.vendor_id], vc = validateVendor(v), g = (v.gstin || "").toUpperCase();
+      var due = dueDate(inv.invoice_date, v.freq), review = reviewDeadline(inv.invoice_date, v.freq);
+      var out = { inv: inv, vendor: v, vc: vc, due: due, review: review, daysLeft: dayDiff(review, asOf), filing: null, diffs: [], status: "", pill: "", step: "" };
+      if (vc.result === "Not Applicable") { out.status = "Not Applicable"; out.pill = "na"; out.step = "No GST credit. Nothing to reconcile."; return out; }
+      if (vc.result === "Invalid") { out.status = "Invalid vendor"; out.pill = "bad"; out.step = "Hold ITC and send for Finance review."; return out; }
+      var f = index[g + "|" + inv.invoice_no.toUpperCase()];
+      if (!f) {
+        if (asOf > due) { out.status = "Missing in filing"; out.pill = "bad"; out.step = "Vendor missed the " + pretty(due) + " due date. Ask them to file."; }
+        else { out.status = "Pending filing"; out.pill = "warn"; out.step = "Not due until " + pretty(due) + ". Wait or send a reminder."; }
+        return out;
+      }
+      out.filing = f;
+      [["Invoice date", inv.invoice_date, f.invoice_date, false], ["Taxable value", inv.taxable_value, f.taxable_value, true], ["CGST", inv.cgst, f.cgst, true], ["SGST", inv.sgst, f.sgst, true]].forEach(function (r) {
+        var same = r[3] ? near(r[1], r[2]) : r[1] === r[2];
+        out.diffs.push({ field: r[0], ifs: r[1], filed: r[2], money: r[3], same: same });
+      });
+      if (out.diffs.every(function (x) { return x.same; })) { out.status = "Matched"; out.pill = "good"; out.step = "Eligible for Finance review."; }
+      else { out.status = "Mismatched"; out.pill = "warn"; out.step = "Ask vendor to amend: " + out.diffs.filter(function (x) { return !x.same; }).map(function (x) { return x.field.toLowerCase(); }).join(", ") + "."; }
+      return out;
+    });
+  }
+  function isAlert(r) {
+    return (r.status === "Missing in filing" || r.status === "Pending filing" || r.status === "Mismatched") && r.daysLeft <= ALERT_DAYS;
+  }
+
+  /* ---- email drafts ---- */
+  function draftEmail(r) {
+    var v = r.vendor, i = r.inv, tot = i.taxable_value + i.cgst + i.sgst;
+    var hi = "Dear " + v.name + " accounts team,\n\n";
+    var ref = "Invoice " + i.invoice_no + " dated " + pretty(D(i.invoice_date)) + " (taxable value ₹" + money(i.taxable_value) + ", total ₹" + money(tot) + ")";
+    var bye = "\n\nThank you,\nFinance, Accounts Payable";
+    if (r.status === "Missing in filing") return { subject: "Action needed: " + i.invoice_no + " is not in your GST return", body: hi + "We could not find the following invoice in your filed GST return for the period it was due (" + pretty(r.due) + "):\n\n" + ref + ", GSTIN " + v.gstin + ".\n\nPlease file or amend your return to include it and send us the acknowledgement. We can claim input tax credit only once the invoice appears in your filing." + bye };
+    if (r.status === "Pending filing") return { subject: "Reminder: please include " + i.invoice_no + " in your GST return", body: hi + "This is a courtesy reminder about:\n\n" + ref + ", GSTIN " + v.gstin + ".\n\nYour return for this period is due on " + pretty(r.due) + ". Please make sure the invoice is included so that we can claim input tax credit on time." + bye };
+    if (r.status === "Mismatched") {
+      var lines = r.diffs.filter(function (x) { return !x.same; }).map(function (x) { var f = function (n) { return x.money ? "₹" + money(n) : n; }; return "  - " + x.field + ": our books " + f(x.ifs) + ", your filing " + f(x.filed); }).join("\n");
+      return { subject: "Mismatch: " + i.invoice_no + " differs from your GST filing", body: hi + "Your filed return does not match our records for:\n\n" + ref + ", GSTIN " + v.gstin + ".\n\nDifferences:\n" + lines + "\n\nPlease check the invoice and amend your return if it was filed incorrectly, or send a corrected invoice or credit note if ours is wrong." + bye };
+    }
+    if (r.status === "Invalid vendor") return { subject: "Please confirm your GST registration", body: hi + "We are unable to validate your GST registration (" + (v.gstin || "none on file") + "): " + r.vc.why.join("; ").toLowerCase() + ".\n\nPlease send a current GST registration certificate or the correct GSTIN. Until it is confirmed we cannot claim input tax credit on " + i.invoice_no + "." + bye };
+    if (r.vc.result === "Requires Review") return { subject: "Please send missing registration details", body: hi + "While reviewing " + i.invoice_no + " we noted: " + r.vc.why.join("; ").toLowerCase() + ".\n\nPlease send the missing details so we can complete our vendor records." + bye };
+    return null;
+  }
+
+  /* ---- rendering ---- */
+  var PILL = { good: "p-good", warn: "p-warn", bad: "p-bad", na: "p-na" };
+  var GROUPS = [
+    { key: "all", label: "All invoices", cls: "k-all", test: function () { return true; } },
+    { key: "Matched", label: "Matched", cls: "k-good", test: function (r) { return r.status === "Matched"; } },
+    { key: "Mismatched", label: "Mismatched", cls: "k-warn", test: function (r) { return r.status === "Mismatched"; } },
+    { key: "Pending filing", label: "Pending vendor filing", cls: "k-warn", test: function (r) { return r.status === "Pending filing"; } },
+    { key: "Missing in filing", label: "Missing in filing", cls: "k-bad", test: function (r) { return r.status === "Missing in filing"; } },
+    { key: "Invalid vendor", label: "Invalid vendor", cls: "k-bad", test: function (r) { return r.status === "Invalid vendor"; } },
+    { key: "Not Applicable", label: "Not applicable", cls: "k-na", test: function (r) { return r.status === "Not Applicable"; } }
+  ];
+
+  function render() {
+    var asOf = D($("asof").value || "2026-11-18");
+    var all = reconcile(asOf);
+    var scoped = all.filter(function (r) { return !state.vendor || r.vendor.vendor_id === state.vendor; });
+
+    $("kpis").innerHTML = GROUPS.map(function (g) {
+      var n = scoped.filter(g.test).length;
+      return '<button class="kpi ' + g.cls + '" data-filter="' + g.key + '" aria-pressed="' + (state.filter === g.key) + '"><b>' + n + "</b><span>" + g.label + "</span></button>";
+    }).join("");
+
+    var al = scoped.filter(isAlert).sort(function (a, b) { return a.daysLeft - b.daysLeft; });
+    $("alerts").innerHTML = al.length ? al.map(function (r) {
+      var late = r.daysLeft < 0, when = late ? Math.abs(r.daysLeft) + " days past the ITC review deadline" : (r.daysLeft === 0 ? "ITC review deadline is today" : r.daysLeft + " days to the ITC review deadline");
+      return '<div class="alert' + (late ? " late" : "") + '"><b>' + esc(r.vendor.name) + "</b><span class=\"mono\">" + esc(r.inv.invoice_no) + "</span><span>" + esc(r.status) + ". " + when + " (" + pretty(r.review) + ").</span><button data-open=\"" + esc(r.inv.invoice_no) + '">Open</button></div>';
+    }).join("") : '<div class="clear">No invoices are near their ITC review deadline for this view.</div>';
+
+    var gf = GROUPS.filter(function (g) { return g.key === state.filter; })[0] || GROUPS[0];
+    var shown = scoped.filter(gf.test);
+    $("count").textContent = "(" + shown.length + " of " + scoped.length + ")";
+    $("rows").innerHTML = shown.length ? shown.map(function (r) {
+      var i = r.inv, tot = i.taxable_value + i.cgst + i.sgst;
+      return '<tr class="row' + (state.selected === i.invoice_no ? " sel" : "") + '" tabindex="0" data-open="' + esc(i.invoice_no) + '">' +
+        '<td><span class="mono">' + esc(i.invoice_no) + '</span><span class="sub">' + pretty(D(i.invoice_date)) + "</span></td>" +
+        "<td>" + esc(r.vendor.name) + '<span class="sub mono">' + esc(r.vendor.gstin || "No GSTIN") + "</span></td>" +
+        '<td class="num">' + money(i.taxable_value) + '</td><td class="num">' + money(tot) + "</td>" +
+        '<td><span class="pill ' + PILL[r.pill] + '">' + esc(r.status) + "</span>" + (r.status === "Matched" && r.vc.result === "Requires Review" ? '<br><span class="flag">Vendor needs review</span>' : "") + "</td>" +
+        "<td>" + esc(r.step) + "</td>" +
+        "<td>" + (r.vc.result === "Invalid" || r.vc.result === "Not Applicable" ? '<span class="muted">n/a</span>' : pretty(r.review) + '<span class="sub">' + (r.daysLeft < 0 ? Math.abs(r.daysLeft) + " days ago" : "in " + r.daysLeft + " days") + "</span>") + "</td></tr>";
+    }).join("") : '<tr><td colspan="7" class="muted">No invoices match this filter.</td></tr>';
+
+    var sel = all.filter(function (r) { return r.inv.invoice_no === state.selected; })[0];
+    renderDetail(sel);
+    $("srcname").textContent = state.srcName;
+    $("srcnote").textContent = "Filing data: " + state.srcName;
+  }
+
+  function renderDetail(r) {
+    var box = $("detail");
+    if (!r) { box.innerHTML = ""; return; }
+    var i = r.inv, v = r.vendor, key = i.invoice_no;
+    var cmp = "";
+    if (r.filing) {
+      cmp = '<div class="scroll"><table class="cmp"><thead><tr><th>Field</th><th class="num">IFS (booked)</th><th class="num">Vendor filed</th><th></th></tr></thead><tbody>' +
+        r.diffs.map(function (d) {
+          var f = function (n) { return d.money ? money(n) : esc(n); };
+          return "<tr" + (d.same ? "" : ' class="diff"') + "><td>" + d.field + '</td><td class="num">' + f(d.ifs) + '</td><td class="num ' + (d.same ? "" : "v") + '">' + f(d.filed) + "</td><td>" + (d.same ? "Match" : "Differs") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    } else if (r.status === "Missing in filing" || r.status === "Pending filing") {
+      cmp = '<div class="note">No row for this GSTIN and invoice number in the filing data. The vendor\'s return for this invoice is due on <b>' + pretty(r.due) + "</b> (" + v.freq.toLowerCase() + " filer).</div>";
+    } else {
+      cmp = '<div class="note">Reconciliation is skipped because the vendor check is <b>' + esc(r.vc.result) + "</b>.</div>";
+    }
+    var why = "<p style=\"margin:0\"><b>Vendor check:</b> <span class=\"pill " + PILL[{ "Valid": "good", "Requires Review": "warn", "Invalid": "bad", "Not Applicable": "na" }[r.vc.result]] + "\">" + esc(r.vc.result) + "</span> <span class=\"muted\">" + esc(r.vc.why.join("; ")) + "</span></p>";
+    var dr = draftEmail(r);
+    if (dr && !state.drafts[key]) state.drafts[key] = dr.subject + "\n\n" + dr.body;
+    var mail = dr ? '<div><h3 style="font-size:15px;margin:0 0 6px">Draft vendor email</h3><div class="muted" style="font-size:13px;margin-bottom:6px">To <span class="mono">' + esc(v.email) + '</span> (draft only, nothing is sent)</div><textarea class="email" id="emailbox" aria-label="Draft vendor email">' + esc(state.drafts[key]) + '</textarea><div class="row-actions"><button class="primary" id="copy">Copy email</button><button id="regen">Reset draft</button><span id="copied" class="muted" role="status"></span></div></div>' : '<div class="note">No vendor email needed for this outcome.</div>';
+    box.innerHTML = '<div class="detail"><div class="head"><h3><span class="mono">' + esc(i.invoice_no) + "</span> · " + esc(v.name) + '</h3><span class="pill ' + PILL[r.pill] + '">' + esc(r.status) + '</span></div>' + why +
+      '<div class="cols"><div>' + cmp + '<p class="muted" style="font-size:13px;margin:10px 0 0">ITC review deadline: <b>' + pretty(r.review) + '</b>. Vendor filing due: <b>' + pretty(r.due) + "</b>.</p></div>" + mail + '</div><div class="note"><b>Recommended:</b> ' + esc(r.step) + " A match is not an approval; Finance still verifies the applicable tax rules before ITC is claimed.</div></div>";
+    var ta = $("emailbox");
+    if (ta) ta.addEventListener("input", function () { state.drafts[key] = ta.value; });
+    var cp = $("copy");
+    if (cp) cp.addEventListener("click", function () {
+      var done = function (ok) { $("copied").textContent = ok ? "Copied" : "Press Ctrl+C to copy the selected text"; };
+      try { navigator.clipboard.writeText(ta.value).then(function () { done(true); }, function () { ta.select(); done(false); }); } catch (e) { ta.select(); done(false); }
+    });
+    var rg = $("regen");
+    if (rg) rg.addEventListener("click", function () { delete state.drafts[key]; render(); });
+  }
+
+  function renderVendors() {
+    $("vrows").innerHTML = VENDORS.map(function (v) {
+      var c = validateVendor(v), cls = { "Valid": "good", "Requires Review": "warn", "Invalid": "bad", "Not Applicable": "na" }[c.result];
+      return "<tr><td>" + esc(v.name) + '<span class="sub">' + v.vendor_id + '</span></td><td class="mono">' + esc(v.gstin || "none") + "</td><td>" + esc(v.gst_status || "n/a") + "</td><td>" + esc(v.msme) + (v.udyam_no ? '<span class="sub mono">' + esc(v.udyam_no) + "</span>" : "") + "</td><td>" + v.freq + '</td><td><span class="pill ' + PILL[cls] + '">' + c.result + "</span></td><td>" + esc(c.why.join("; ")) + "</td></tr>";
+    }).join("");
+  }
+
+  /* ---- CSV upload ---- */
+  function parseCSV(text) {
+    var rows = [], row = [], cur = "", q = false, i, c;
+    text = text.replace(/^﻿/, "");
+    for (i = 0; i < text.length; i++) {
+      c = text[i];
+      if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(cur); cur = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.length > 1 || (r[0] || "").trim(); });
+  }
+  function loadFilings(text, name) {
+    var rows = parseCSV(text), head = (rows.shift() || []).map(function (h) { return h.trim().toLowerCase(); });
+    var need = ["gstin", "invoice_no", "invoice_date", "taxable_value", "cgst", "sgst"], miss = need.filter(function (n) { return head.indexOf(n) < 0; });
+    if (miss.length) throw new Error("Missing column(s): " + miss.join(", "));
+    var out = rows.map(function (r, n) {
+      var o = {}; head.forEach(function (h, k) { o[h] = (r[k] || "").trim(); });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(o.invoice_date)) throw new Error("Row " + (n + 2) + ": date must be YYYY-MM-DD");
+      ["taxable_value", "cgst", "sgst"].forEach(function (k) { o[k] = parseFloat(o[k]); if (isNaN(o[k])) throw new Error("Row " + (n + 2) + ": " + k + " is not a number"); });
+      return o;
+    });
+    state.filings = out; state.srcName = name + " (" + out.length + " rows)"; state.drafts = {};
+  }
+
+  /* ---- wiring ---- */
+  function init() {
+    var today = new Date(), t = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+    $("asof").value = "2026-11-18";
+    $("vsel").insertAdjacentHTML("beforeend", VENDORS.map(function (v) { return '<option value="' + v.vendor_id + '">' + esc(v.name) + "</option>"; }).join(""));
+    $("asof").addEventListener("change", render);
+    $("vsel").addEventListener("change", function (e) { state.vendor = e.target.value; render(); });
+    $("kpis").addEventListener("click", function (e) { var b = e.target.closest("[data-filter]"); if (b) { state.filter = b.getAttribute("data-filter"); render(); } });
+    function open(e) {
+      var el = e.target.closest("[data-open]"); if (!el) return;
+      state.selected = el.getAttribute("data-open"); render();
+      var d = $("detail"); if (d.scrollIntoView) d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    $("alerts").addEventListener("click", open); $("rows").addEventListener("click", open);
+    $("rows").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } });
+    document.querySelector(".tabs").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-tab]"); if (!b) return;
+      ["recon", "vend", "data"].forEach(function (k) { $("p-" + k).hidden = k !== b.getAttribute("data-tab"); $("t-" + k).setAttribute("aria-selected", String(k === b.getAttribute("data-tab"))); });
+    });
+    $("file").addEventListener("change", function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () { try { loadFilings(String(rd.result), f.name); $("uperr").textContent = "Loaded " + f.name; render(); } catch (err) { $("uperr").textContent = err.message; } };
+      rd.onerror = function () { $("uperr").textContent = "Could not read that file."; };
+      rd.readAsText(f);
+    });
+    $("reset").addEventListener("click", function () { state.filings = SAMPLE_FILINGS; state.srcName = "sample vendor filing data"; state.drafts = {}; $("file").value = ""; $("uperr").textContent = "Sample data restored."; render(); });
+    state.selected = "INV/2026-27/0002";
+    renderVendors(); render();
+  }
+  init();
+})();
+</script>
+
+</html>

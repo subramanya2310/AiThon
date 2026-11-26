@@ -1,0 +1,9 @@
+vendor_id,name,gstin,gst_status,msme,udyam_no,filing_frequency,email
+V001,Alpha Medical Supplies,27AAAAA0000A1Z2,Active,No,,Monthly,accounts@alpha-medical.example
+V002,Bravo Logistics,29BBBBB1111B1ZJ,Active,Yes,UDYAM-KA-01-0000001,Monthly,billing@bravo-logistics.example
+V003,Cedar Packaging,33CCCCC2222C1ZF,Active,No,,Monthly,finance@cedar-packaging.example
+V004,Delta Services,07DDDDD3333D1ZV,Active,No,,Quarterly,ar@delta-services.example
+V005,Echo Traders,24EEEEE4444E1ZK,Cancelled,No,,Monthly,sales@echo-traders.example
+V006,Foxtrot Freelance Design,,,No,,Monthly,foxtrot@freelance.example
+V007,Golf Components,29BBBBB1111B1ZK,Active,No,,Monthly,accounts@golf-components.example
+V008,Hotel Industrial,19FFFFF5555F1ZW,Suspended,Yes,,Monthly,billing@hotel-industrial.example

@@ -1,0 +1,50 @@
+{
+ "vendors": [
+  {
+   "gstin": "29AACCN3584D1ZE",
+   "added_at": "2026-11-20T17:41:40",
+   "legal_name": "MADHU INFOTECH INDIA PRIVATE LIMITED",
+   "trade_name": "MADHU INFOTECH INDIA PVT LTD",
+   "status": "Active",
+   "last_checked": "2026-11-25T14:01:21",
+   "last_error": "",
+   "history": [
+    {
+     "date": "2026-11-20",
+     "status": "Active"
+    },
+    {
+     "date": "2026-11-23",
+     "status": "Active"
+    },
+    {
+     "date": "2026-11-25",
+     "status": "Active"
+    }
+   ]
+  },
+  {
+   "gstin": "29AAACG1625Q1ZA",
+   "added_at": "2026-11-20T17:42:01",
+   "legal_name": "G4S SECURE SOLUTIONS (INDIA) PRIVATE LIMITED",
+   "trade_name": "G4S SECURE SOLUTIONS (INDIA) PRIVATE LIMITED",
+   "status": "Active",
+   "last_checked": "2026-11-25T14:01:30",
+   "last_error": "",
+   "history": [
+    {
+     "date": "2026-11-20",
+     "status": "Active"
+    },
+    {
+     "date": "2026-11-23",
+     "status": "Active"
+    },
+    {
+     "date": "2026-11-25",
+     "status": "Active"
+    }
+   ]
+  }
+ ]
+}

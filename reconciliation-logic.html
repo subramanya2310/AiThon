@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconciliation logic</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/theme.js"></script>
+<script src="/assets/common.js" defer></script>
+<style>
+.stack { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+.stack > * { min-width: 0; }
+.panel h2 { margin: 0 0 6px; font-size: 21px; }
+.panel .lead { margin: 0 0 14px; color: var(--muted); }
+.panel p { margin: 10px 0 0; }
+.panel ul { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+table td:first-child { font-weight: 700; white-space: nowrap; }
+.eg td:first-child { font-weight: 400; }
+.pillrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+code { font: 600 13.5px var(--mono); background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Smart Vendor Validation &amp; TAX Insights Agent home">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L15.5 9.5"/></svg></div>
+    <span>Smart Vendor Validation &amp; TAX Insights Agent</span>
+  </a>
+  <a class="back" href="/validate-ifs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</a>
+</header>
+
+<main class="page">
+  <div class="page-head">
+    <div class="icon" aria-hidden="true" style="background:linear-gradient(135deg,#1B9E77,#0F5F4A);box-shadow:0 10px 24px rgba(27,158,119,.4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10"/><path d="M18 17l2 2 3-4"/></svg></div>
+    <div>
+      <h1>Reconciliation logic</h1>
+      <p>How Validate Invoice Reconciliation decides if an IFS invoice matches the vendor's GSTR-2B filing.</p>
+    </div>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <h2>What is compared</h2>
+      <p class="lead">An IFS invoice is first linked to a GSTR-2B row. Then these fields are compared.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Field compared</th><th>Counts as different when</th></tr></thead>
+        <tbody>
+          <tr><td>Invoice date</td><td>the dates are not the same day</td></tr>
+          <tr><td>Taxable value</td><td>IFS and GSTR-2B differ by more than ₹0.01</td></tr>
+          <tr><td>CGST</td><td>differs by more than ₹0.01</td></tr>
+          <tr><td>SGST</td><td>differs by more than ₹0.01</td></tr>
+          <tr><td>IGST</td><td>differs by more than ₹0.01</td></tr>
+          <tr><td>Invoice total</td><td>GSTR-2B invoice value differs by more than ₹1 from IFS taxable + CGST + SGST + IGST</td></tr>
+        </tbody>
+      </table></div>
+      <div class="pillrow"><span class="badge b-good">Matched: every field above agrees. Next step: Eligible for Finance review.</span></div>
+      <div class="pillrow"><span class="badge b-warn">Mismatched: one or more fields differ. Next step: Ask vendor to amend …</span></div>
+      <p>The <b>Mismatch reasons</b> column lists exactly which fields differ, with both values, for example <code>taxable value (IFS 1,000, GSTR-2B 1,000.02)</code>.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Some details</h2>
+      <ul>
+        <li><b>Blank amounts.</b> A field is skipped when either side is blank, so a missing amount never causes a mismatch.</li>
+        <li><b>Invoice total check.</b> It runs only when IFS has tax amounts. Any nil-rated part of the invoice is included on the IFS side, because GSTR-2B's invoice value covers the whole invoice.</li>
+        <li><b>IFS values.</b> In an IFS tax report they come from adding up the tax lines of each invoice. Reverse-charge and import lines are excluded from the tax sums. The taxable value comes from the lines that carry tax, because GSTR-2B has no nil-rated part.</li>
+        <li><b>Decimals.</b> Amounts are never rounded on import, so 34.992 stays 34.992. The standard limit is ₹0.01, and the <b>Amount match</b> choice on the page can make it Exact (every decimal) or Within ₹1. If the IFS file only has whole rupees, amounts will show as mismatched unless you choose Within ₹1.</li>
+        <li><b>Overseas records.</b> An IFS invoice with a tax code containing <code>RC</code> is treated as an overseas (reverse-charge) record and is left out of the <b>Vendor issues</b> count and filter. It still appears in the table.</li>
+        <li><b>Not in these two statuses.</b> Invoices with no GSTR-2B row show Pending or Missing. Invalid or Not Applicable vendors show Skipped.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>All the statuses</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Matched</td><td>Linked to a GSTR-2B row and every compared field agrees.</td></tr>
+          <tr><td>Mismatched</td><td>Linked to a GSTR-2B row, but one or more fields differ.</td></tr>
+          <tr><td>Pending filing</td><td>No GSTR-2B row yet, and the vendor's due date has not passed as of the chosen date.</td></tr>
+          <tr><td>Missing in filing</td><td>No GSTR-2B row, and the vendor's due date has passed.</td></tr>
+          <tr><td>Skipped</td><td>The vendor is Invalid or Not Applicable, so the invoice is not matched.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>How an invoice is linked to GSTR-2B</h2>
+      <ul>
+        <li><b>With a GSTIN in IFS:</b> the GSTR-2B row must have the same supplier GSTIN and the same invoice number. Case, separators and leading zeros are ignored, so <code>inv-007</code> and <code>INV7</code> are the same.</li>
+        <li><b>With no GSTIN in IFS:</b> the invoice number must match, and either the supplier name must be similar or the invoice date and amount must be equal. Matched invoices linked this way say "confirm" in the next step; Mismatched ones do not mention it. Foreign tax IDs that are not 15 characters are treated as no GSTIN.</li>
+        <li><b>No link found:</b> the invoice is Pending or Missing, or Not Applicable when it has no GSTIN at all.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Vendor check</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Result</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td>Valid</td><td>The GSTIN passes the format and checksum test, and the Vendor Dashboard shows the vendor as Active.</td></tr>
+          <tr><td>Not checked</td><td>The GSTIN is fine, but the vendor has no portal status yet. The invoice is still matched.</td></tr>
+          <tr><td>Requires Review</td><td>The portal status is something other than Active, Cancelled, Inactive or Not found (for example Suspended), or the vendor is MSME with no Udyam number.</td></tr>
+          <tr><td>Invalid</td><td>The GSTIN fails the format or checksum test, or the portal says Cancelled, Inactive or Not found.</td></tr>
+          <tr><td>Not Applicable</td><td>There is no GSTIN in IFS and no GSTR-2B row to take one from.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>Dates, alerts and amounts at risk</h2>
+      <ul>
+        <li><b>Vendor due date:</b> the 11th of the month after the invoice month. Every vendor is treated as a monthly filer.</li>
+        <li><b>Review date:</b> the 18th of the month after the invoice month, never earlier than the vendor's due date.</li>
+        <li><b>Open alert:</b> a Pending, Missing or Mismatched invoice that is within 5 days of its review date, or past it.</li>
+        <li><b>GST at risk:</b> the CGST + SGST + IGST on Mismatched, Missing and Invalid-vendor invoices.</li>
+        <li><b>ITC unavailable:</b> a matched invoice that GSTR-2B marks as ITC not available is flagged for Finance to decide.</li>
+        <li>These days are assumptions to confirm with Finance. A match means eligible for Finance review, not an ITC approval.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Worked example</h2>
+      <p class="lead">IFS has taxable 1,000.00, CGST 90.00, SGST 90.00, IGST 0 for invoice INV-1 dated 10 Oct.</p>
+      <div class="tablewrap"><table class="eg">
+        <thead><tr><th>GSTR-2B shows</th><th>Result</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Taxable 1,000.01, CGST 90, SGST 90, invoice value 1,180</td><td><span class="badge b-good">Matched</span></td><td>The taxable value is within ₹0.01.</td></tr>
+          <tr><td>Taxable 1,000.02, CGST 90, SGST 90, invoice value 1,180</td><td><span class="badge b-warn">Mismatched</span></td><td>Taxable value differs by more than ₹0.01.</td></tr>
+          <tr><td>Taxable 1,000, CGST 90, SGST 90, invoice value 1,186</td><td><span class="badge b-warn">Mismatched</span></td><td>Invoice total: 1,186 against 1,180 is more than ₹1 apart.</td></tr>
+          <tr><td>Taxable 1,000, CGST 90, SGST 90, invoice value blank</td><td><span class="badge b-good">Matched</span></td><td>The blank invoice value is skipped.</td></tr>
+          <tr><td>Same amounts, dated 11 Oct</td><td><span class="badge b-warn">Mismatched</span></td><td>Invoice date is a different day.</td></tr>
+          <tr><td>No row for INV-1, and the vendor's due date has passed</td><td><span class="badge b-bad">Missing in filing</span></td><td>Nothing to compare.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+<footer>Runs locally on your machine</footer>
+</body>
+</html>

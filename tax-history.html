@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor Filing Status</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/theme.js"></script>
+<style>
+.stack { display: grid; gap: 22px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.sec-head h2 { margin: 0; font-size: 20px; }
+.sec-head .sub { color: var(--muted); font-size: 14px; }
+.quarters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.q { padding: 18px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--line); text-align: center; }
+.q .name { font-weight: 800; font-size: 18px; }
+.q .months { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+select {
+  font: 600 15px var(--font); padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: var(--surface2); color: var(--ink); min-height: 44px;
+}
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.profile { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.profile .nm { font-size: 20px; font-weight: 800; }
+
+/* ---------- charts (palette: blue single series; text always wears ink tokens) ---------- */
+.viz {
+  --v-s1: #2a78d6; --v-dim: #9ec5f4; --v-ink: var(--ink); --v-ink2: var(--muted);
+  --v-grid: var(--line); --v-axis: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .viz { --v-s1: #3987e5; --v-dim: #1c5cab; } }
+:root[data-theme="dark"] .viz { --v-s1: #3987e5; --v-dim: #1c5cab; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.kpi { padding: 16px 18px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--line); }
+.kpi .lbl { color: var(--muted); font-size: 13px; font-weight: 600; }
+.kpi .val { font-size: 30px; font-weight: 800; line-height: 1.15; margin-top: 2px; }
+.kpi .note { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 26px; }
+.chartcard { padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface2); min-width: 0; }
+.chartcard h3 { margin: 0; font-size: 16px; }
+.chartcard .sub { color: var(--muted); font-size: 13px; margin: 2px 0 14px; }
+
+.hbars { display: grid; gap: 8px; }
+.hrow {
+  display: grid; grid-template-columns: 78px 1fr 38px; align-items: center; gap: 10px; padding: 4px 6px;
+  border-radius: 10px; cursor: pointer; border: 0; background: none; font: inherit; color: var(--v-ink); text-align: left; width: 100%;
+}
+.hrow:hover, .hrow:focus-visible { background: color-mix(in srgb, var(--v-s1) 10%, transparent); }
+.hrow .nm { font-weight: 600; font-size: 14px; }
+.hrow .track { height: 100%; display: flex; align-items: center; }
+.hrow .bar { height: 14px; border-radius: 0 4px 4px 0; background: var(--v-s1); min-width: 2px; transition: width .25s; }
+.hrow.dim .bar { background: var(--v-dim); }
+.hrow .ct { color: var(--v-ink2); font-size: 14px; text-align: right; }
+.hint { color: var(--muted); font-size: 12.5px; margin-top: 12px; }
+
+svg.col { width: 100%; height: auto; display: block; overflow: visible; }
+svg.col text { font: 12px var(--font); fill: var(--v-ink2); }
+svg.col .grid { stroke: var(--v-grid); stroke-width: 1; }
+svg.col .axis { stroke: var(--v-axis); stroke-width: 1; }
+svg.col .mark { fill: var(--v-s1); transition: opacity .15s; }
+svg.col .hit:hover + .mark, svg.col .hit:focus + .mark { opacity: .75; }
+svg.col .hit { fill: transparent; outline: none; }
+svg.col .hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
+svg.col .val { fill: var(--v-ink); font-weight: 700; }
+
+#tip {
+  position: fixed; z-index: 50; pointer-events: none; padding: 8px 12px; border-radius: 10px; font-size: 13px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); max-width: 240px;
+}
+#tip strong { display: block; font-size: 15px; }
+#tip span { color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Smart Vendor Validation &amp; TAX Insights Agent home">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L15.5 9.5"/></svg></div>
+    <span>Smart Vendor Validation &amp; TAX Insights Agent</span>
+  </a>
+  <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</a>
+</header>
+
+<main class="page">
+  <div class="page-head">
+    <div class="icon" aria-hidden="true" style="background:linear-gradient(135deg,#F2A33A,#C26A00);box-shadow:0 10px 24px rgba(242,163,58,.45)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.700L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></div>
+    <div>
+      <h1>Vendor Filing Status</h1>
+      <p>Filing frequency and return filing details from the GST portal.</p>
+    </div>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="row">
+        <label class="f" data-info="Enter the vendor's 15-character GSTIN. The format and check digit are verified before the GST portal is contacted.">GSTIN
+          <input type="text" id="gstin" maxlength="15" autocomplete="off" placeholder="27AAAAA0000A1Z2">
+        </label>
+        <button class="btn" id="getCaptcha" data-info="Asks the GST portal for a CAPTCHA image. The portal requires a person to type it for every search.">Get CAPTCHA</button>
+      </div>
+      <div class="muted" style="margin-top:10px;font-size:14px">The GST portal shows a CAPTCHA for every search. You type it yourself in the next step.</div>
+
+      <div class="captcha" id="captchaBox" hidden>
+        <img id="captchaImg" alt="CAPTCHA image from the GST portal" width="220">
+        <div class="row">
+          <label class="f" data-info="Type the characters shown in the image exactly as you see them. If the portal rejects it, a new image appears.">Type the characters shown
+            <input type="text" id="captchaText" autocomplete="off">
+          </label>
+          <button class="btn" id="submitCaptcha" data-info="Sends the GSTIN and CAPTCHA to the GST portal, then loads the vendor's filing frequency and returns.">Show history</button>
+          <button class="linkbtn" id="newCaptcha" type="button" data-info="Loads a different CAPTCHA if this one is hard to read.">New image</button>
+        </div>
+      </div>
+      <div id="msg" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="profilePanel" hidden></section>
+
+    <section class="panel" id="freqPanel" hidden>
+      <div class="sec-head">
+        <div><h2 data-info="Whether the vendor files returns Monthly or Quarterly in each quarter of the financial year.">Filing frequency</h2><div class="sub" id="freqFy"></div></div>
+        <button class="btn" id="toggleFy" type="button" style="padding:10px 18px;min-height:44px" data-info="Switches the filing frequency between the current and the previous financial year." data-info-name="year switch"></button>
+      </div>
+      <div id="freqMsg" role="status" aria-live="polite"></div>
+      <div class="quarters" id="quarters"></div>
+    </section>
+
+    <section class="panel viz" id="filingPanel" hidden>
+      <div class="sec-head">
+        <div><h2 data-info="Summary, charts and a table of the returns filed in the selected financial year.">Filing overview</h2><div class="sub">Returns filed by this GSTIN</div></div>
+        <div class="controls">
+          <button class="btn" id="exportXlsx" type="button" style="padding:10px 18px;min-height:44px" data-info="Downloads an Excel file with the vendor details, the filing frequency and every return for the selected financial year." data-info-name="Excel download">Download Excel</button>
+          <label class="f" style="flex:none" data-info="Choose the financial year whose returns are shown below.">Financial year<select id="fySel"></select></label>
+          <label class="f" style="flex:none" data-info="Filter the charts and table to one return, such as GSTR1 or GSTR3B.">Return type<select id="typeSel"><option value="">All</option></select></label>
+        </div>
+      </div>
+      <div id="filingMsg" role="status" aria-live="polite"></div>
+
+      <div id="visuals" hidden>
+        <div class="kpis" id="kpis"></div>
+        <div class="charts">
+          <div class="chartcard">
+            <h3 data-info="Number of returns filed for each return type. Click a bar to filter the chart and table.">Returns by type</h3>
+            <div class="sub" id="typeSub"></div>
+            <div class="hbars" id="typeBars"></div>
+            <div class="hint">Click a return to filter the chart and table below.</div>
+          </div>
+          <div class="chartcard">
+            <h3 data-info="Days between the end of each return period and the date the return was filed. A lower number means it was filed sooner."><span id="delayTitle">Days to file</span></h3>
+            <div class="sub" id="delaySub"></div>
+            <div id="delayChart"></div>
+          </div>
+        </div>
+        <div class="sec-head" style="margin-bottom:8px"><div><h2 style="font-size:18px">All returns</h2></div></div>
+      </div>
+      <div id="filingOut"></div>
+    </section>
+  </div>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<footer>Runs locally on your machine</footer>
+
+<script src="/assets/common.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = VT.$, esc = VT.esc;
+  var note = function (t, e) { VT.note("msg", t, e); };
+  var sessionId = null, gstin = "", showPrevious = false, filingRows = [], selType = "";
+  var profile = null, freq = null, freqLabel = "";   // kept for the Excel download
+
+  // ---- CAPTCHA + search (same flow as "Validate the Vendor") ----
+  function showCaptcha(j) {
+    sessionId = j.sessionId;
+    $("captchaImg").src = j.image;
+    $("captchaText").value = "";
+    $("captchaBox").hidden = false;
+    $("captchaText").focus();
+  }
+  function startCaptcha() {
+    var g = $("gstin").value.trim().toUpperCase();
+    if (g.length !== 15) { note("Enter a 15-character GSTIN.", true); return; }
+    note("Contacting the GST portal...");
+    ["profilePanel", "freqPanel", "filingPanel"].forEach(function (id) { $(id).hidden = true; });
+    $("getCaptcha").disabled = true;
+    VT.post("/api/gst/captcha")
+      .then(function (j) { note(""); showCaptcha(j); })
+      .catch(function (e) { note(e.message, true); })
+      .then(function () { $("getCaptcha").disabled = false; });
+  }
+  $("getCaptcha").addEventListener("click", startCaptcha);
+  $("newCaptcha").addEventListener("click", startCaptcha);
+  $("gstin").addEventListener("keydown", function (e) { if (e.key === "Enter") $("getCaptcha").click(); });
+  $("captchaText").addEventListener("keydown", function (e) { if (e.key === "Enter") $("submitCaptcha").click(); });
+
+  $("submitCaptcha").addEventListener("click", function () {
+    var cap = $("captchaText").value.trim();
+    if (!cap) { note("Type the CAPTCHA characters first.", true); return; }
+    note("Checking...");
+    $("submitCaptcha").disabled = true;
+    gstin = $("gstin").value.trim().toUpperCase();
+    VT.post("/api/gst/status", { sessionId: sessionId, gstin: gstin, captcha: cap, keep: true })
+      .then(function (j) {
+        if (j.captchaRejected) { showCaptcha(j); note("That CAPTCHA was not accepted. Try the new image.", true); return; }
+        note("");
+        $("captchaBox").hidden = true;
+        renderProfile(j.result);
+        if (j.result.status !== "Unknown") loadHistory();
+      })
+      .catch(function (e) { note(e.message, true); })
+      .then(function () { $("submitCaptcha").disabled = false; });
+  });
+
+  function renderProfile(r) {
+    profile = r; freq = null;
+    var cls = r.is_active ? "b-good" : (r.status === "Unknown" ? "b-na" : "b-bad");
+    var html = '<div class="profile"><span class="nm">' + esc(r.legal_name || r.gstin) + '</span><span class="badge ' + cls + '">' +
+      esc(r.is_active ? "Active" : r.status) + '</span><span class="mono muted">' + esc(r.gstin) + "</span></div>";
+    if (r.trade_name) html += '<div class="muted" style="margin-top:6px">Trade name: ' + esc(r.trade_name) + "</div>";
+    if (r.error) html += '<div class="msg err">' + esc(r.error) + "</div>";
+    $("profilePanel").innerHTML = html;
+    $("profilePanel").hidden = false;
+  }
+
+  function history(action, extra) {
+    return VT.post("/api/gst/history", Object.assign({ sessionId: sessionId, gstin: gstin, action: action }, extra || {}));
+  }
+
+  function loadHistory() {
+    loadFrequency();
+    $("filingPanel").hidden = false;
+    VT.note("filingMsg", "Loading financial years...");
+    history("years").then(function (j) {
+      var sel = $("fySel");
+      sel.innerHTML = j.years.map(function (y) { return '<option value="' + esc(y.value) + '">' + esc(y.label) + "</option>"; }).join("");
+      if (!j.years.length) { VT.note("filingMsg", "No filing data available for this GSTIN."); return; }
+      loadFiling();
+    }).catch(function (e) { VT.note("filingMsg", e.message, true); });
+  }
+
+  // ---- filing frequency ----
+  var MONTHS = { Q1: "Apr - Jun", Q2: "Jul - Sep", Q3: "Oct - Dec", Q4: "Jan - Mar" };
+  function fyLabel(previous) {
+    var d = new Date(), start = (d.getMonth() < 3 ? d.getFullYear() - 1 : d.getFullYear()) - (previous ? 1 : 0);
+    return start + "-" + String(start + 1).slice(2);
+  }
+  function loadFrequency() {
+    $("freqPanel").hidden = false;
+    $("quarters").innerHTML = "";
+    VT.note("freqMsg", "Loading filing frequency...");
+    $("freqFy").textContent = "Financial year " + fyLabel(showPrevious);
+    $("toggleFy").textContent = showPrevious ? "Show current year" : "Show previous year";
+    history("frequency", { previous: showPrevious }).then(function (j) {
+      VT.note("freqMsg", "");
+      freq = j.quarters; freqLabel = fyLabel(showPrevious);
+      $("quarters").innerHTML = ["Q1", "Q2", "Q3", "Q4"].map(function (q) {
+        var v = j.quarters[q], cls = v === "Monthly" ? "b-good" : (v === "Quarterly" ? "b-warn" : "b-na");
+        return '<div class="q"><div class="name">' + q + '</div><div class="months">' + MONTHS[q] +
+          '</div><span class="badge ' + cls + '">' + esc(v) + "</span></div>";
+      }).join("");
+    }).catch(function (e) { VT.note("freqMsg", e.message, true); });
+  }
+  $("toggleFy").addEventListener("click", function () { showPrevious = !showPrevious; loadFrequency(); });
+
+  // ---- filing data ----
+  function loadFiling() {
+    $("filingOut").innerHTML = "";
+    $("visuals").hidden = true;
+    VT.note("filingMsg", "Loading filing data...");
+    history("filing", { fy: $("fySel").value }).then(function (j) {
+      VT.note("filingMsg", "");
+      filingRows = j.rows;
+      selType = "";
+      var types = typeList();
+      $("typeSel").innerHTML = '<option value="">All</option>' + types.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("");
+      renderAll();
+    }).catch(function (e) { VT.note("filingMsg", e.message, true); });
+  }
+  $("fySel").addEventListener("change", loadFiling);
+  $("typeSel").addEventListener("change", function () { selType = $("typeSel").value; renderAll(); });
+
+  function typeList() {
+    return Array.from(new Set(filingRows.map(function (r) { return r.rtntype; }).filter(Boolean))).sort();
+  }
+  function scoped() { return filingRows.filter(function (r) { return !selType || r.rtntype === selType; }); }
+  function setType(t) { selType = t; $("typeSel").value = t; renderAll(); }
+
+  function renderAll() {
+    if (!filingRows.length) {
+      $("visuals").hidden = true;
+      $("filingOut").innerHTML = '<div class="muted">No returns found for this financial year.</div>';
+      return;
+    }
+    $("visuals").hidden = false;
+    renderKpis(); renderTypeBars(); renderDelay(); renderTable();
+  }
+
+  // ---- tooltip (textContent only: values come from the portal) ----
+  var tip = $("tip");
+  function showTip(x, y, value, label) {
+    tip.replaceChildren();
+    var s = document.createElement("strong"); s.textContent = value;
+    var l = document.createElement("span"); l.textContent = label;
+    tip.append(s, l);
+    tip.hidden = false;
+    tip.style.left = Math.max(8, Math.min(x + 14, window.innerWidth - tip.offsetWidth - 8)) + "px";
+    tip.style.top = Math.max(8, Math.min(y + 14, window.innerHeight - tip.offsetHeight - 8)) + "px";
+  }
+  function hideTip() { tip.hidden = true; }
+  function bindTip(el, value, label) {
+    el.addEventListener("pointermove", function (e) { showTip(e.clientX, e.clientY, value, label); });
+    el.addEventListener("pointerleave", hideTip);
+    el.addEventListener("focus", function () { var r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, value, label); });
+    el.addEventListener("blur", hideTip);
+  }
+
+  function isFiled(r) { return /^\s*filed\s*$/i.test(r.status || ""); }   // "Not Filed" must not count
+
+  // ---- dates ----
+  var MON = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+  var QTR = { "apr-jun": 6, "jul-sep": 9, "oct-dec": 12, "jan-mar": 3 };
+  function periodEnd(fy, taxp) {
+    var key = String(taxp || "").trim().toLowerCase(), m = MON[key] || QTR[key], start = parseInt(fy, 10);
+    if (!m || !start) return null;
+    return new Date(m >= 4 ? start : start + 1, m, 0);   // last day of month m
+  }
+  function parseDof(s) {
+    var p = String(s || "").split("/");
+    return p.length === 3 ? new Date(+p[2], +p[1] - 1, +p[0]) : null;
+  }
+  function fmtDate(d) { return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+
+  // ---- KPI tiles ----
+  function renderKpis() {
+    var rows = scoped(), filed = rows.filter(isFiled).length;
+    var latest = null, latestRow = null;
+    rows.forEach(function (r) { var d = parseDof(r.dof); if (d && (!latest || d > latest)) { latest = d; latestRow = r; } });
+    function tile(l, v, n) { return '<div class="kpi"><div class="lbl">' + esc(l) + '</div><div class="val">' + esc(v) + '</div><div class="note">' + esc(n) + "</div></div>"; }
+    $("kpis").innerHTML =
+      tile("Returns on record", rows.length, selType ? selType : "All return types") +
+      tile("Filed", filed, rows.length - filed ? (rows.length - filed) + " not marked as filed" : "All marked as filed") +
+      tile("Latest filing", latest ? fmtDate(latest) : "n/a", latestRow ? latestRow.rtntype + " · " + (latestRow.taxp || "") : "");
+  }
+
+  // ---- ranked horizontal bars: returns by type (also the filter control) ----
+  function renderTypeBars() {
+    var counts = {};
+    filingRows.forEach(function (r) { if (r.rtntype) counts[r.rtntype] = (counts[r.rtntype] || 0) + 1; });
+    var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+    var max = counts[names[0]] || 1;
+    $("typeSub").textContent = "Financial year " + ($("fySel").selectedOptions[0] ? $("fySel").selectedOptions[0].text : "");
+    var box = $("typeBars");
+    box.replaceChildren();
+    names.forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "hrow" + (selType && selType !== n ? " dim" : "");
+      b.setAttribute("aria-pressed", selType === n);
+      b.setAttribute("aria-label", n + ": " + counts[n] + " returns. Click to filter.");
+      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = n;
+      var tr = document.createElement("span"); tr.className = "track";
+      var bar = document.createElement("span"); bar.className = "bar"; bar.style.width = Math.max(2, counts[n] / max * 100) + "%";
+      tr.appendChild(bar);
+      var ct = document.createElement("span"); ct.className = "ct"; ct.textContent = counts[n];
+      b.append(nm, tr, ct);
+      b.addEventListener("click", function () { setType(selType === n ? "" : n); });
+      bindTip(b, counts[n] + (counts[n] === 1 ? " return" : " returns"), n);
+      box.appendChild(b);
+    });
+  }
+
+  // ---- column chart: days between the period ending and the return being filed ----
+  function delayRows(type) {
+    return filingRows.filter(function (r) { return r.rtntype === type; }).map(function (r) {
+      var end = periodEnd(r.fy, r.taxp), d = parseDof(r.dof);
+      if (!end || !d) return null;
+      var days = Math.round((d - end) / 86400000);
+      return days < 0 ? null : { end: end, days: days, taxp: r.taxp, short: MON[String(r.taxp).toLowerCase()] ? String(r.taxp).slice(0, 3) : r.taxp, dof: r.dof };
+    }).filter(Boolean).sort(function (a, b) { return a.end - b.end; });
+  }
+  function pickDelayType() {
+    if (selType) return selType;
+    var best = "", n = 0;
+    typeList().forEach(function (t) { var c = delayRows(t).length; if (c > n) { n = c; best = t; } });
+    return best;
+  }
+  function niceStep(max) {
+    var steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500];
+    for (var i = 0; i < steps.length; i++) if (max / steps[i] <= 5) return steps[i];
+    return 1000;
+  }
+  function renderDelay() {
+    var type = pickDelayType(), data = type ? delayRows(type) : [];
+    var box = $("delayChart");
+    box.replaceChildren();
+    $("delayTitle").textContent = type ? "Days to file · " + type : "Days to file";
+    $("delaySub").textContent = "Days after the return period ended";
+    if (!data.length) {
+      var p = document.createElement("div"); p.className = "muted"; p.textContent = "No monthly or quarterly returns to chart for this selection.";
+      box.appendChild(p); return;
+    }
+    // Draw at the card's real pixel width so text keeps its size (no scaling).
+    var NS = "http://www.w3.org/2000/svg", W = Math.max(280, Math.round(box.clientWidth) || 360), H = 250, L = 40, R = 8, T = 22, B = 34;
+    var max = Math.max.apply(null, data.map(function (d) { return d.days; })), step = niceStep(Math.max(max, 1)), top = Math.ceil(Math.max(max, 1) / step) * step;
+    var plotW = W - L - R, plotH = H - T - B, slot = plotW / data.length, bw = Math.min(24, slot - 6);
+    function y(v) { return T + plotH - v / top * plotH; }
+    function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, "class": "col", role: "img",
+      "aria-label": "Column chart of days between period end and filing for " + type + ". Values are listed in the table below." }, box);
+    for (var v = 0; v <= top; v += step) {
+      el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), "class": v === 0 ? "axis" : "grid" }, svg);
+      var t = el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, svg); t.textContent = v;
+    }
+    var maxI = data.reduce(function (bi, d, i) { return d.days > data[bi].days ? i : bi; }, 0), lastI = data.length - 1;
+    data.forEach(function (d, i) {
+      var x = L + slot * i + (slot - bw) / 2, h = d.days / top * plotH, r = Math.min(4, h / 2), base = y(0);
+      var g = el("g", {}, svg);
+      var hit = el("rect", { x: L + slot * i, y: T, width: slot, height: plotH, "class": "hit", tabindex: 0, role: "img",
+        "aria-label": d.taxp + ": " + d.days + " days after period end" }, g);
+      if (h > 0) {
+        el("path", { "class": "mark", d: "M" + x + "," + base + " V" + (base - h + r) + " a" + r + "," + r + " 0 0 1 " + r + "," + (-r) +
+          " h" + (bw - 2 * r) + " a" + r + "," + r + " 0 0 1 " + r + "," + r + " V" + base + " Z" }, g);
+      }
+      var xl = el("text", { x: L + slot * i + slot / 2, y: H - 12, "text-anchor": "middle" }, svg); xl.textContent = d.short;
+      if (i === maxI || i === lastI) {
+        var vl = el("text", { x: L + slot * i + slot / 2, y: base - h - 6, "text-anchor": "middle", "class": "val" }, svg); vl.textContent = d.days;
+      }
+      bindTip(hit, d.days + (d.days === 1 ? " day" : " days"), d.taxp + " · filed " + d.dof);
+    });
+  }
+
+  var resizeTimer;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { if (!$("visuals").hidden) renderDelay(); }, 150);
+  });
+
+  // ---- table view: every value above is also here ----
+  function renderTable() {
+    var rows = scoped();
+    var html = '<div class="tablewrap"><table><thead><tr><th>Return</th><th>Financial year</th><th>Period</th><th>Date of filing</th><th>Mode</th><th>Status</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var filed = isFiled(r);
+      html += "<tr><td><b>" + esc(r.rtntype) + "</b></td><td>" + esc(r.fy) + "</td><td>" + esc(r.taxp || r.ret_prd || r.retPrd) +
+        "</td><td>" + esc(r.dof) + "</td><td>" + esc(r.mof) + '</td><td><span class="badge ' + (filed ? "b-good" : "b-warn") + '">' +
+        esc(r.status) + "</span></td></tr>";
+    });
+    $("filingOut").innerHTML = html + "</tbody></table></div>";
+  }
+
+  // ---- Excel download: vendor details, filing frequency and every return of the selected year ----
+  $("exportXlsx").addEventListener("click", function () {
+    if (!profile) return;
+    var p = profile, fy = $("fySel").value;
+    var summary = [["Field", "Value"],
+      ["GSTIN", p.gstin], ["Legal name", p.legal_name || ""], ["Trade name", p.trade_name || ""],
+      ["Status", p.status || ""], ["Registration date", p.reg_date || ""],
+      ["Financial year", fy || ""], ["Return type filter", selType || "All"],
+      ["Report generated", new Date().toLocaleString()]];
+    var fr = [["Financial year", "Quarter", "Months", "Filing frequency"]];
+    if (freq) ["Q1", "Q2", "Q3", "Q4"].forEach(function (q) { fr.push([freqLabel, q, MONTHS[q], freq[q] || ""]); });
+    var rows = [["Return", "Financial year", "Period", "Date of filing", "Mode", "Status", "Days to file"]];
+    scoped().forEach(function (r) {   // honours the Return type filter
+      var end = periodEnd(r.fy, r.taxp), d = parseDof(r.dof), days = end && d ? Math.round((d - end) / 86400000) : "";
+      rows.push([r.rtntype || "", r.fy || "", r.taxp || r.ret_prd || r.retPrd || "", r.dof || "", r.mof || "", r.status || "", days === "" || days < 0 ? "" : days]);
+    });
+    var tag = selType ? "-" + selType : "";
+    VT.xlsx("vendor-" + p.gstin + "-" + (fy || "report") + tag + ".xlsx", [
+      { name: "Vendor", rows: summary }, { name: "Filing frequency", rows: fr },
+      { name: ("Returns " + (fy || "") + (selType ? " " + selType : "")).trim(), rows: rows }]);
+  });
+})();
+</script>
+</body>
+</html>

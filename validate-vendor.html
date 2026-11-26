@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validate the Vendor</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/theme.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Smart Vendor Validation &amp; TAX Insights Agent home">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L15.5 9.5"/></svg></div>
+    <span>Smart Vendor Validation &amp; TAX Insights Agent</span>
+  </a>
+  <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</a>
+</header>
+
+<main class="page">
+  <div class="page-head">
+    <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L15.5 9.5"/></svg></div>
+    <div>
+      <h1>Validate the Vendor</h1>
+      <p>Check whether a GSTIN is active on the GST portal.</p>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="row">
+      <label class="f" data-info="Enter the vendor's 15-character GSTIN. The format and check digit are verified here before anything is sent to the GST portal.">GSTIN
+        <input type="text" id="gstin" maxlength="15" autocomplete="off" placeholder="27AAAAA0000A1Z2" aria-describedby="hint">
+      </label>
+      <button class="btn" id="getCaptcha" data-info="Asks the GST portal for a CAPTCHA image. The portal requires a person to type it for every lookup.">Get CAPTCHA</button>
+    </div>
+    <div class="muted" id="hint" style="margin-top:10px;font-size:14px">The GST portal shows a CAPTCHA for every lookup. You type it yourself in the next step.</div>
+
+    <div class="captcha" id="captchaBox" hidden>
+      <img id="captchaImg" alt="CAPTCHA image from the GST portal" width="220">
+      <div class="row">
+        <label class="f" data-info="Type the characters shown in the image exactly as you see them. If the portal rejects it, a new image appears.">Type the characters shown
+          <input type="text" id="captchaText" autocomplete="off">
+        </label>
+        <button class="btn" id="submitCaptcha" data-info="Sends the GSTIN and your CAPTCHA to the GST portal and shows whether the registration is Active.">Check status</button>
+        <button class="linkbtn" id="newCaptcha" type="button" data-info="Loads a different CAPTCHA if this one is hard to read.">New image</button>
+      </div>
+    </div>
+
+    <div id="msg" role="status" aria-live="polite"></div>
+    <div id="result" aria-live="polite"></div>
+  </section>
+</main>
+<footer>Runs locally on your machine</footer>
+
+<script src="/assets/common.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = VT.$, esc = VT.esc, note = function (t, e) { VT.note("msg", t, e); };
+  var sessionId = null;
+
+  function showCaptcha(j) {
+    sessionId = j.sessionId;
+    $("captchaImg").src = j.image;
+    $("captchaText").value = "";
+    $("captchaBox").hidden = false;
+    $("captchaText").focus();
+  }
+  function startCaptcha() {
+    var g = $("gstin").value.trim().toUpperCase();
+    if (g.length !== 15) { note("Enter a 15-character GSTIN.", true); return; }
+    note("Contacting the GST portal...");
+    $("result").innerHTML = "";
+    $("getCaptcha").disabled = true;
+    VT.post("/api/gst/captcha")
+      .then(function (j) { note(""); showCaptcha(j); })
+      .catch(function (e) { note(e.message, true); })
+      .then(function () { $("getCaptcha").disabled = false; });
+  }
+  $("getCaptcha").addEventListener("click", startCaptcha);
+  $("newCaptcha").addEventListener("click", startCaptcha);
+  $("gstin").addEventListener("keydown", function (e) { if (e.key === "Enter") $("getCaptcha").click(); });
+  $("captchaText").addEventListener("keydown", function (e) { if (e.key === "Enter") $("submitCaptcha").click(); });
+
+  $("submitCaptcha").addEventListener("click", function () {
+    var cap = $("captchaText").value.trim();
+    if (!cap) { note("Type the CAPTCHA characters first.", true); return; }
+    note("Checking...");
+    $("submitCaptcha").disabled = true;
+    VT.post("/api/gst/status", { sessionId: sessionId, gstin: $("gstin").value, captcha: cap })
+      .then(function (j) {
+        if (j.captchaRejected) { showCaptcha(j); note("That CAPTCHA was not accepted. Try the new image.", true); return; }
+        note("");
+        $("captchaBox").hidden = true;
+        render(j.result);
+      })
+      .catch(function (e) { note(e.message, true); })
+      .then(function () { $("submitCaptcha").disabled = false; });
+  });
+
+  function render(r) {
+    var cls = r.is_active ? "b-good" : (r.status === "Unknown" ? "b-na" : "b-bad");
+    var html = '<div class="result"><div class="big"><span class="status">' + esc(r.is_active ? "Active" : r.status) +
+      '</span><span class="badge ' + cls + '">' + (r.is_active ? "Registration active" : (r.status === "Unknown" ? "Could not confirm" : "Not active")) +
+      '</span><span class="mono muted">' + esc(r.gstin) + "</span></div>";
+    if (r.error) html += '<div class="muted" style="margin-top:10px">' + esc(r.error) + "</div>";
+    var rows = [["Legal name", r.legal_name], ["Trade name", r.trade_name], ["Registration date", r.reg_date]]
+      .filter(function (x) { return x[1]; });
+    if (rows.length) html += "<dl>" + rows.map(function (x) { return "<dt>" + x[0] + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl>";
+    $("result").innerHTML = html + "</div>";
+  }
+})();
+</script>
+</body>
+</html>

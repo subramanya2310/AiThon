@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validate Invoice Reconciliation</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/theme.js"></script>
+<style>
+.page.wide { max-width: 1280px; }
+.stack { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+.stack > * { min-width: 0; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.sec-head h2 { margin: 0; font-size: 20px; }
+.sec-head .sub { color: var(--muted); font-size: 14px; }
+select, input[type=date] {
+  font: 600 15px var(--font); padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: var(--surface2); color: var(--ink); min-height: 44px; max-width: 100%;
+}
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.btn.alt { background: var(--surface2); color: var(--ink); box-shadow: none; border: 1.5px solid var(--line); }
+.btn.sm { padding: 10px 18px; min-height: 44px; font-size: 15px; }
+
+.drops { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.dz { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.dz h3 { margin: 0; font-size: 17px; }
+@media (min-width: 700px) {
+  /* both columns share the same rows, so the two drop areas line up even when one description wraps more */
+  .drops { grid-template-rows: auto auto auto auto auto; row-gap: 10px; }
+  .dz { grid-row: span 5; grid-template-rows: subgrid; row-gap: 10px; }
+}
+.drop.small { margin-top: 0; padding: 26px 16px; }
+.drop.small svg { width: 36px; height: 36px; }
+.drop.small b { font-size: 16px; }
+.filestate { font-size: 14px; color: var(--muted); white-space: pre-line; min-height: 20px; }
+.filestate.ok { color: var(--good); }
+.filestate.bad { color: var(--bad); }
+.apibox { border: 1.5px dashed var(--line); border-radius: 14px; padding: 10px 14px; background: var(--surface2); align-self: start; }
+.apibox summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.apibox .apiform { display: grid; gap: 10px; margin-top: 12px; }
+.apibox .apiform .muted { font-size: 13.5px; }
+.apibox input { width: 100%; }
+
+.viz { --v-s1: #2a78d6; --v-dim: #9ec5f4; --v-ink: var(--ink); --v-ink2: var(--muted); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .viz { --v-s1: #3987e5; --v-dim: #1c5cab; } }
+:root[data-theme="dark"] .viz { --v-s1: #3987e5; --v-dim: #1c5cab; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.kpi { --kc: var(--brand2); padding: 16px 18px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--line); border-left: 6px solid var(--kc); }
+.kpi.k-good { --kc: var(--good); } .kpi.k-warn { --kc: #E0952B; } .kpi.k-bad { --kc: var(--bad); } .kpi.k-na { --kc: var(--na); }
+.kpi .val { color: var(--ink); }
+
+.steps { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.step { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 10px; border-radius: 999px; background: var(--surface2); border: 1.5px solid var(--line); color: var(--muted); font-weight: 600; font-size: 14px; }
+.step i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; background: var(--line); color: var(--ink); }
+.step.done { color: var(--good); border-color: var(--good); background: var(--good-bg); }
+.step.done i { background: var(--good); color: var(--good-bg); }
+.step.now { color: var(--ink); border-color: var(--brand2); }
+.step.now i { background: var(--brand2); color: #fff; }
+.compact .dz > .muted { display: none; }
+.compact .drop.small { padding: 12px; }
+.compact .drop.small svg { display: none; }
+
+.rhero {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 22px 32px; margin-bottom: 22px; padding: 22px 26px; border-radius: 20px; color: #fff;
+  background: linear-gradient(120deg, #0f766e 0%, #0e7490 45%, #2e2a7a 100%); box-shadow: 0 10px 28px rgba(14, 116, 144, .28);
+}
+.rhero .ring { flex: none; }
+.rhero .ring text { fill: #fff; font-family: var(--font); }
+.rhero .txt { flex: 1 1 320px; min-width: 0; }
+.rhero .rcap { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; font-weight: 700; }
+.rhero .take { color: #fff; margin: 6px 0 0; font-size: clamp(17px, 2.2vw, 21px); line-height: 1.45; }
+.rhero .take b { background: rgba(255, 255, 255, .2); border-radius: 6px; padding: 0 6px; font-weight: 700; }
+.rhero .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.rhero .chip { padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3); font-size: 13px; }
+.rhero .chip b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.kpi .lbl { color: var(--muted); font-size: 13px; font-weight: 600; }
+.kpi .val { font-size: 28px; font-weight: 800; line-height: 1.15; margin-top: 2px; }
+.kpi .note { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.kpi.clk { cursor: pointer; }
+.kpi.clk:hover { border-color: var(--brand2); }
+.kpi.on { outline: 3px solid var(--brand2); outline-offset: 1px; }
+.kpi:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 26px; }
+.chartcard { padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface2); min-width: 0; }
+.chartcard h3 { margin: 0; font-size: 16px; }
+.chartcard .sub { color: var(--muted); font-size: 13px; margin: 2px 0 14px; }
+.hbars { display: grid; gap: 8px; }
+.hrow {
+  display: grid; grid-template-columns: minmax(90px, 150px) 1fr minmax(34px, 84px); align-items: center; gap: 10px; padding: 4px 6px;
+  border-radius: 10px; cursor: pointer; border: 0; background: none; font: inherit; color: var(--v-ink); text-align: left; width: 100%;
+}
+.hrow:hover, .hrow:focus-visible { background: color-mix(in srgb, var(--v-s1) 10%, transparent); }
+.hrow .nm { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hrow .track { height: 100%; display: flex; align-items: center; }
+.hrow .bar { height: 14px; border-radius: 0 4px 4px 0; background: var(--v-s1); min-width: 2px; }
+.hrow.dim .bar { opacity: .3; }
+.hrow .ct { color: var(--v-ink2); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.hint { color: var(--muted); font-size: 12.5px; margin-top: 12px; }
+
+.tablewrap.tall { max-height: 72vh; overflow: auto; }
+.tablewrap.tall th { position: sticky; top: 0; z-index: 2; box-shadow: 0 1px 0 var(--line); }
+tbody tr.rowc td:first-child { box-shadow: inset 5px 0 0 var(--rc, transparent); }
+tbody tr.rc-good { --rc: var(--good); } tbody tr.rc-warn { --rc: #E0952B; } tbody tr.rc-bad { --rc: var(--bad); } tbody tr.rc-na { --rc: var(--na); }
+tbody tr.rowc:nth-child(even):not(.sel) { background: color-mix(in srgb, var(--surface2) 60%, transparent); }
+table.big { min-width: 1500px; }
+table.mid { min-width: 560px; }
+th.s { cursor: pointer; user-select: none; }
+th.s:hover { color: var(--ink); }
+th.s.on::after { content: attr(data-arrow); margin-left: 6px; color: var(--brand2); }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+table.big td:nth-child(3), table.big td:nth-child(12), table.big td:nth-child(1), table.big td:nth-child(2) { white-space: nowrap; }
+table.big td:last-child { min-width: 260px; }
+tbody tr.rowc { cursor: pointer; }
+tbody tr.rowc:hover { background: color-mix(in srgb, var(--brand2) 8%, transparent); }
+tbody tr.sel { background: color-mix(in srgb, var(--brand2) 16%, transparent); }
+.more { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.email { white-space: pre-wrap; font-size: 14.5px; line-height: 1.5; margin: 0 0 12px; max-width: 80ch; }
+.email .subj { font-weight: 700; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 22px; }
+.two > * { min-width: 0; }
+details.how { font-size: 14.5px; }
+details.how summary { cursor: pointer; font-weight: 700; }
+details.how ul { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+th.s[draggable="true"] { cursor: grab; }
+th.s.dragging { opacity: .45; }
+th.s.over { box-shadow: inset 3px 0 0 var(--accent); background: var(--surface2); }
+.colhint { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Smart Vendor Validation &amp; TAX Insights Agent home">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L15.5 9.5"/></svg></div>
+    <span>Smart Vendor Validation &amp; TAX Insights Agent</span>
+  </a>
+  <a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</a>
+</header>
+
+<main class="page wide">
+  <div class="page-head">
+    <div class="icon" aria-hidden="true" style="background:linear-gradient(135deg,#1B9E77,#0F5F4A);box-shadow:0 10px 24px rgba(27,158,119,.4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="11" cy="5.5" rx="7" ry="3"/><path d="M4 5.5v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/><path d="M4 11.5v6c0 1.7 3.1 3 7 3 1 0 1.900-.1 2.800-.3"/><path d="M16 18l2.200 2.200L22 16.500"/></svg></div>
+    <div>
+      <h1>Validate Invoice Reconciliation</h1>
+      <p>Check your IFS purchase invoices against what each vendor filed in GSTR-2B. <a href="/reconciliation-logic.html" style="font-weight:700;color:var(--brand)">See the matching logic</a></p>
+    </div>
+  </div>
+
+  <div class="stack viz">
+    <section class="panel" id="importPanel">
+      <div class="steps" id="steps" aria-label="Progress"></div>
+      <div class="sec-head">
+        <div><h2 data-info="Load the two Excel or CSV files. They are read in your browser only: nothing is uploaded or saved, so import them again after reloading the page.">Import your files</h2><div class="sub">Read in your browser. Nothing is uploaded.</div></div>
+      </div>
+      <div class="drops">
+        <div class="dz">
+          <h3>IFS purchase invoices</h3>
+          <div class="muted">Needs supplier GSTIN, vendor invoice number and invoice date. Optional: supplier name, IFS document number, taxable value, CGST, SGST, IGST, Udyam number.</div>
+          <label class="drop small" id="dropIfs" for="ifsFile" tabindex="0" data-info="Drop an IFS invoice export (.xlsx, .xls or .csv) here, or click to choose one. Column names are matched automatically." data-info-name="IFS file upload">
+            <input type="file" id="ifsFile" accept=".xlsx,.xls,.csv,.tsv,.txt">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b>IFS export</b><span class="muted">drop here or click</span>
+          </label>
+          <div class="filestate" id="ifsState" role="status" aria-live="polite">No IFS file yet.</div>
+        <details class="apibox" id="ifsApi">
+          <summary>Import from API <span class="beta" style="margin-left:0">Beta</span></summary>
+          <div class="apiform">
+            <label class="f" data-info="The web address that returns IFS purchase invoices as JSON (a list of records) or CSV. Your browser calls it directly, so the API must allow this page to read it.">API address (URL)
+              <input type="url" id="ifsUrl" placeholder="https://your-ifs-server/api/purchase-invoices" autocomplete="off">
+            </label>
+            <label class="f" data-info="Optional. Sent as an Authorization: Bearer header. It is kept only on this page and is never saved.">Access token (optional)
+              <input type="password" id="ifsTok" autocomplete="off">
+            </label>
+            <button class="btn sm" id="ifsFetch" type="button" data-info="Fetches the data and loads it exactly like a file import." data-info-name="import from API">Fetch from API</button>
+            <div class="muted">Beta. Expects a JSON list of records, or CSV, with the same column names as the file. Not saved anywhere.</div>
+          </div>
+        </details>
+        </div>
+        <div class="dz">
+          <h3>GSTR-2B download</h3>
+          <div class="muted">The Excel file from the GST portal. The sheet named B2B is read, and the credit/debit notes sheet if present.</div>
+          <label class="drop small" id="dropGst" for="gstFile" tabindex="0" data-info="Drop the GSTR-2B Excel file as downloaded from the GST portal. The B2B sheet holds the vendor-filed invoices." data-info-name="GSTR-2B file upload">
+            <input type="file" id="gstFile" accept=".xlsx,.xls,.csv,.tsv,.txt">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b>GSTR-2B file</b><span class="muted">drop here or click</span>
+          </label>
+          <div class="filestate" id="gstState" role="status" aria-live="polite">No GSTR-2B file yet.</div>
+        <details class="apibox" id="gstApi">
+          <summary>Import from API <span class="beta" style="margin-left:0">Beta</span></summary>
+          <div class="apiform">
+            <label class="f" data-info="The web address that returns GSTR-2B invoices as JSON (a list of records) or CSV. Your browser calls it directly, so the API must allow this page to read it.">API address (URL)
+              <input type="url" id="gstUrl" placeholder="https://your-server/api/gstr2b" autocomplete="off">
+            </label>
+            <label class="f" data-info="Optional. Sent as an Authorization: Bearer header. It is kept only on this page and is never saved.">Access token (optional)
+              <input type="password" id="gstTok" autocomplete="off">
+            </label>
+            <button class="btn sm" id="gstFetch" type="button" data-info="Fetches the data and loads it exactly like a file import." data-info-name="import from API">Fetch from API</button>
+            <div class="muted">Beta. Expects a JSON list of records, or CSV, with the same column names as the file. Not saved anywhere.</div>
+          </div>
+        </details>
+        </div>
+      </div>
+      <div class="controls" style="margin-top:14px">
+        <button class="btn alt sm" id="clearAll" type="button" data-info="Removes both imported files from this page.">Clear imported data</button>
+      </div>
+      <div id="msg" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="vendPanel" hidden>
+      <div class="sec-head">
+        <div><h2 data-info="The GST portal status of each vendor comes from your Vendor Dashboard. Vendors added there are checked with a CAPTCHA you type, so their status feeds this page.">Vendor GST status</h2><div class="sub" id="vendSub"></div></div>
+        <div class="controls"><button class="btn sm" id="addVendors" type="button" data-info="Adds every valid vendor GSTIN that is not on your Vendor Dashboard yet. You then type a CAPTCHA for each one there to get its portal status." data-info-name="add to dashboard">Add unchecked vendors to the Vendor Dashboard</button></div>
+      </div>
+      <div class="muted" id="vendNote"></div>
+    </section>
+
+    <section class="panel" id="resPanel" hidden>
+      <div class="sec-head">
+        <div><h2 data-info="Every IFS invoice, matched to the vendor's GSTR-2B filing as of the date you choose.">Reconciliation</h2><div class="sub" id="asofSub"></div></div>
+        <div class="controls">
+          <label class="f" style="flex:none" data-info="The date the status is worked out for. Pending becomes Missing once the vendor's filing due date has passed.">Status as of<input type="date" id="asof"></label>
+          <label class="f" style="flex:none" data-info="Show only one vendor's invoices.">Vendor<select id="vendorSel"></select></label>
+          <label class="f" style="flex:none" data-info="Show only one status. You can also click a card below.">Status<select id="statusSel">
+            <option value="">All statuses</option><option value="ALERTS">Open alerts</option><option value="ISSUES">Vendor issues</option>
+            <option value="RISK">GST at risk</option><option value="ITCNO">ITC unavailable</option><option value="Matched">Matched</option>
+            <option value="Mismatched">Mismatched</option><option value="Pending filing">Pending filing</option>
+            <option value="Missing in filing">Missing in filing</option><option value="Skipped">Skipped</option></select></label>
+          <label class="f" style="flex:none" data-info="How closely IFS and GSTR-2B taxable value, CGST, SGST and IGST must agree. The standard is within ₹0.01. Exact compares every decimal, and Within ₹1 forgives amounts that IFS rounds to whole rupees.">Amount match<select id="tolSel"><option value="0.01">Within ₹0.01 (standard)</option><option value="0.000001">Exact (all decimals)</option><option value="1">Within ₹1</option></select></label>
+          <button class="btn alt sm" id="reset" type="button" data-info="Clears the vendor and status filters and the sort order.">Reset filters</button>
+        </div>
+      </div>
+      <div class="rhero" id="hero"></div>
+      <div class="muted" id="amtNote" style="margin-bottom:12px"></div>
+      <div class="hint" style="margin:0 0 12px">Click a card to show only those invoices in the table. Click it again to show all.</div>
+      <div class="kpis" id="kpis"></div>
+      <div class="charts">
+        <div class="chartcard"><h3 data-info="Number of invoices in each reconciliation status. Click a bar to filter the table.">Status mix</h3><div class="sub" id="mixSub"></div><div class="hbars" id="mixBars"></div></div>
+        <div class="chartcard"><h3 data-info="GST on mismatched, missing and invalid-vendor invoices, for the vendors with the most at risk. Click a bar to filter by vendor.">Vendors with the most GST at risk</h3><div class="sub" id="riskSub"></div><div class="hbars" id="riskBars"></div></div>
+      </div>
+
+      <div class="sec-head"><div><h2 style="font-size:18px">Invoice reconciliation</h2><div class="sub">Open alerts first, then by review date. Click a column heading to sort, or a row for its email draft.</div></div>
+        <div class="controls"><button class="btn sm" id="exportXlsx" type="button" data-info="Downloads an Excel file with the invoices currently shown (after your filters), a summary, and the invoices filed by vendors but not booked in IFS." data-info-name="Excel download">Download Excel</button></div></div>
+      <p class="colhint">Click a heading to sort. Drag a heading left or right to move that column (or press Alt + arrow keys). Reset restores the original order.</p>
+      <div class="tablewrap tall"><table class="big"><thead id="invHead"></thead><tbody id="invBody"></tbody></table></div>
+      <div class="more" id="invMore"></div>
+    </section>
+
+    <div class="two" id="lowerPanels" hidden>
+      <section class="panel">
+        <div class="sec-head"><div><h2 style="font-size:18px">Vendor email draft</h2><div class="sub">For the invoice you click in the table. Nothing is sent.</div></div></div>
+        <div id="emailBox" class="muted">Click an invoice row to see its email draft.</div>
+      </section>
+      <section class="panel">
+        <div class="sec-head"><div><h2 style="font-size:18px" data-info="Invoices that appear in GSTR-2B for your GSTIN but match no IFS invoice. They may be unbooked purchases or a mistyped invoice number.">Filed by vendors, not booked in IFS</h2><div class="sub" id="ubSub"></div></div></div>
+        <div class="tablewrap"><table class="mid"><thead><tr><th>Vendor</th><th>Invoice no.</th><th>Date</th><th>GST ₹</th><th>Filed in</th></tr></thead><tbody id="ubBody"></tbody></table></div>
+        <div class="more" id="ubMore"></div>
+      </section>
+    </div>
+
+    <section class="panel" id="cdnPanel" hidden>
+      <div class="sec-head"><div><h2 style="font-size:18px" data-info="Supplier credit and debit notes from GSTR-2B. A credit note reduces the ITC you can claim.">Credit and debit notes</h2><div class="sub" id="cdnSub"></div></div></div>
+      <div class="tablewrap"><table class="mid"><thead><tr><th>Vendor</th><th>Note no.</th><th>Type</th><th>Date</th><th>Tax ₹</th><th>Filed in</th></tr></thead><tbody id="cdnBody"></tbody></table></div>
+    </section>
+
+    <section class="panel">
+      <details class="how">
+        <summary>How the checks work</summary>
+        <ul>
+          <li><b>Join:</b> each IFS invoice is matched to a GSTR-2B row with the same supplier GSTIN and invoice number, ignoring case, separators and leading zeros.</li>
+          <li><b>No GSTIN in IFS:</b> the GSTIN is taken from a GSTR-2B row with the same invoice number and either a similar supplier name or an equal date and amount. Such rows say "confirm" in Next step. With no such row the vendor is Not Applicable.</li>
+          <li><b>Vendor check:</b> a GSTIN that fails the format or checksum test is Invalid. A Cancelled, Inactive or Not found status from your Vendor Dashboard is Invalid. Other statuses, or an MSME vendor with no Udyam number, need review. Vendors not yet checked show Not checked and are still reconciled.</li>
+          <li><b>Deadlines:</b> vendor filing is due on the 11th of the next month. The internal ITC review date is the 18th of the month after the invoice month, never earlier than the vendor's due date. These days are assumptions to confirm with Finance, and every vendor is treated as a monthly filer.</li>
+          <li><b>Reconciliation:</b> with no GSTR-2B row the invoice is Pending until the vendor's due date and Missing after it. Invalid or Not Applicable vendors are Skipped. With a row, these fields are compared:
+            <div class="tablewrap" style="margin-top:8px"><table class="mid"><thead><tr><th>Field</th><th>Counts as different when</th></tr></thead><tbody>
+              <tr><td>Invoice date</td><td>the dates are not the same day</td></tr>
+              <tr><td>Taxable value</td><td>IFS and GSTR-2B differ by more than ₹0.01</td></tr>
+              <tr><td>CGST, SGST, IGST</td><td>each differs by more than ₹0.01</td></tr>
+              <tr><td>Invoice total</td><td>GSTR-2B invoice value differs by more than ₹1 from IFS taxable + CGST + SGST + IGST (any nil-rated part of the invoice is included in the IFS side)</td></tr>
+            </tbody></table></div>
+            <b>Matched</b> means every field agrees, and the next step reads "Eligible for Finance review". <b>Mismatched</b> means one or more differ. The "Mismatch reasons" column lists which, with both values, and the next step reads "Ask vendor to amend…".
+            A field is skipped when either side is blank, so a missing amount never causes a mismatch. The invoice total check runs only when IFS has tax amounts. In an IFS tax report the amounts are added up from each invoice's tax lines, reverse-charge and import lines are left out, and the taxable value comes from the lines that carry tax. The "Amount match" choice above changes the ₹0.01 limit. If the IFS file only has whole rupees, amounts will show as mismatched unless you choose "Within ₹1".</li>
+          <li><b>ITC:</b> GSTR-2B carries its own ITC availability flag. A matched invoice that GSTR-2B marks as unavailable is flagged for Finance to decide.</li>
+          <li><b>GST at risk</b> adds up the tax on Mismatched, Missing and Invalid-vendor invoices. A match means eligible for Finance review, not an ITC approval.</li>
+          <li><b>Alerts</b> are raised for Missing, Pending and Mismatched invoices within 5 days of the review date or past it.</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+</main>
+<footer>Runs locally on your machine</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="/assets/common.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = VT.$, esc = VT.esc, note = function (t, e) { VT.note("msg", t, e); };
+  var fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+  var fmtN = function (n) { return fmt.format(n); };
+  var fmtD = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 6 });   // amounts keep every decimal
+  var r6 = function (x) { return Math.round(x * 1e6) / 1e6; };               // only removes floating-point noise (0.1 + 0.2)
+
+  // ---------------- state ----------------
+  var ifsInv = [], ifsVen = [], gstRows = [], cdnRows = [];
+  var portal = {};                       // gstin -> status, from the Vendor Dashboard watchlist
+  var watched = {};                      // gstin -> true
+  var params = { asof: today(), vendor: "", status: "", tol: 0.01, tolKey: "0.01" };
+  var sel = null, shown = 25, ubShown = 8, sortBy = null;
+  var recon = [];
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  // ---------------- value helpers ----------------
+  var nrm = function (x) { return String(x == null ? "" : x).toLowerCase().replace(/[^a-z0-9]/g, ""); };
+  var normInv = function (s) {
+    return String(s || "").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
+      .map(function (t) { return /^[0-9]+$/.test(t) ? (t.replace(/^0+/, "") || "0") : t; }).join("");
+  };
+  var MONS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function ymd(y, mo, d) { return (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 1990) ? y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0") : null; }
+  function toIso(v) {
+    if (v == null || String(v).trim() === "") return null;
+    var s = String(v).trim(), m;
+    if (/^[0-9]{5}(\.[0-9]+)?$/.test(s)) { var n = +s; if (n > 30000 && n < 80000) return new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10); }
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return ymd(+m[1], +m[2], +m[3]);
+    m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if (m) return ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+    m = s.match(/^(\d{1,2})[\s\-\/]([A-Za-z]{3})[a-z]*[\s\-,\/]*(\d{2,4})/);
+    if (m && MONS[m[2].toLowerCase()]) return ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], MONS[m[2].toLowerCase()], +m[1]);
+    return null;
+  }
+  function toNum(v) { if (v == null || String(v).trim() === "") return null; var x = parseFloat(String(v).replace(/[,₹\s]/g, "")); return isFinite(x) ? x : null; }
+  function toDmy(v) { var i = toIso(v); return i ? i.slice(8, 10) + "/" + i.slice(5, 7) + "/" + i.slice(0, 4) : ""; }
+  function dmyToIso(s) { return s && s.length === 10 ? s.slice(6, 10) + "-" + s.slice(3, 5) + "-" + s.slice(0, 2) : ""; }
+
+  var CH = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  function gstinOk(g) {
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g)) return false;
+    var s = 0;
+    for (var i = 0; i < 14; i++) { var p = CH.indexOf(g[i]) * (i % 2 ? 2 : 1); s += Math.floor(p / 36) + (p % 36); }
+    return CH[(36 - (s % 36)) % 36] === g[14];
+  }
+
+  var STOP = { PVT: 1, PRIVATE: 1, LTD: 1, LIMITED: 1, LIM: 1, LLP: 1, INDIA: 1, INC: 1, CO: 1, COMPANY: 1, THE: 1, AND: 1, OF: 1, CORP: 1, CORPORATION: 1, M: 1, S: 1, MS: 1 };
+  function toks(n) { var o = {}, c = 0; String(n || "").toUpperCase().split(/[^A-Z0-9]+/).forEach(function (t) { if (t && !STOP[t]) { o[t] = 1; c++; } }); return { set: o, n: c }; }
+  function sameName(x, y) {
+    var a = toks(x), b = toks(y); if (!a.n || !b.n) return false;
+    var k = 0; Object.keys(a.set).forEach(function (t) { if (b.set[t]) k++; });
+    return k >= 1 && k / Math.min(a.n, b.n) >= 0.5;
+  }
+
+  // ---------------- reading files ----------------
+  function readSheets(file) {
+    return new Promise(function (resolve, reject) {
+      if (!window.XLSX) return reject(new Error("The Excel reader could not load. Check your internet connection and reload the page."));
+      if (file.size > 10 * 1024 * 1024) return reject(new Error("File is too large (max 10 MB)."));
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error("Could not read the file.")); };
+      fr.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(fr.result), { type: "array" });
+          resolve(wb.SheetNames.map(function (n) { return { label: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "", raw: true }) }; }));
+        } catch (e) { reject(new Error("That file could not be read as Excel or CSV.")); }
+      };
+      fr.readAsArrayBuffer(file);
+    });
+  }
+
+  // ---- IFS ----
+  var ALIAS = {
+    gstin: ["taxidnumber", "taxidsupplied", "supplierstaxid", "suppliertaxid", "taxid", "gstin", "suppliergstin", "vendorgstin", "gstinofsupplier", "gstinno", "gstnumber", "gstregistrationno", "gstid", "suppliergstno", "gstno"],
+    sup: ["identity", "supplierid", "vendorid", "suppliernumber", "vendornumber", "suppliercode", "vendorcode"],
+    name2: ["description"],
+    inv: ["vendorinvoiceno", "supplierinvoiceno", "supplierinvoicenumber", "vendorinvoicenumber", "invoiceno", "invoicenumber", "invoicenum", "invno", "invoiceref", "invoicereference", "invoice"],
+    date: ["vendorinvoicedate", "supplierinvoicedate", "invoicedate", "invdate", "documentdate", "billdate"],
+    name: ["legalidentityname", "suppliername", "vendorname", "supplier", "vendor", "tradelegalname", "tradename", "legalname", "name"],
+    doc: ["ifsdocno", "ifsdocument", "ifsinvoiceno", "voucherno", "voucherid", "ifsvoucherno", "documentno", "docno", "entryno", "invoiceid"],
+    taxable: ["singlecountbaseinr", "signedbaseinr", "baseinr", "taxbaseamountinreportingcurrency", "taxbasecurramount", "taxablevalue", "taxableamount", "taxable", "netamount", "netvalue", "basicamount", "basevalue"],
+    cgst: ["cgst", "cgstamount", "centraltax", "centraltaxamount"],
+    sgst: ["sgst", "sgstamount", "statetax", "stateuttax", "statetaxamount"],
+    igst: ["igst", "igstamount", "integratedtax", "integratedtaxamount"],
+    udyam: ["udyam", "udyamno", "udyamnumber", "udyamregistrationnumber", "udyamregistrationno"],
+    msme: ["msme", "msmeflag", "ismsme", "msmeregistered"],
+    head: ["gsthead", "taxhead", "taxcategory1"], code: ["taxcode"], tax: ["signedtaxinr", "taxinr", "taxamountinreportingcurrency", "taxcurramount"]
+  };
+  function mapSheet(rows) {
+    var all = {}; Object.keys(ALIAS).forEach(function (k) { ALIAS[k].forEach(function (a) { all[a] = 1; }); });
+    var best = -1, bestN = 0;
+    for (var i = 0; i < Math.min(rows.length, 100); i++) {
+      var n = (rows[i] || []).filter(function (c) { return all[nrm(c)]; }).length;
+      if (n > bestN) { bestN = n; best = i; }
+    }
+    if (best < 0 || bestN < 3) return null;
+    var hdr = rows[best].map(nrm), used = {}, map = {};
+    Object.keys(ALIAS).forEach(function (f) {
+      for (var j = 0; j < ALIAS[f].length; j++) {
+        var idx = -1; for (var k = 0; k < hdr.length; k++) if (hdr[k] === ALIAS[f][j] && !used[k]) { idx = k; break; }
+        if (idx >= 0) { map[f] = idx; used[idx] = 1; break; }
+      }
+    });
+    return { head: rows[best], headIdx: best, map: map };
+  }
+  function buildIfs(sheets) {
+    var found = null, seen = [];
+    for (var s = 0; s < sheets.length; s++) {
+      var m = mapSheet(sheets[s].rows); if (!m) continue;
+      seen = m.head.filter(function (h) { return String(h).trim(); });
+      if (m.map.gstin != null && m.map.inv != null && m.map.date != null) { found = { sh: sheets[s], m: m }; break; }
+    }
+    if (!found) return { error: "Could not find the needed columns (supplier GSTIN, vendor invoice number, invoice date)." + (seen.length ? " Columns seen: " + seen.slice(0, 20).join(", ") + "." : " No header row was recognised in the first 100 rows.") };
+    var M = found.m.map, head = found.m.head;
+    var cell = function (r, f) { return M[f] == null || r[M[f]] == null ? "" : String(r[M[f]]).trim(); };
+    var inv = [], vmap = {}, vlist = [], skipped = 0, n = 0, lines = 0, gmap = {};
+    var grouped = M.head != null && M.tax != null;
+    found.sh.rows.slice(found.m.headIdx + 1).forEach(function (r) {
+      if (!r || !r.some(function (c) { return String(c).trim(); })) return;
+      var no = cell(r, "inv"), d = toIso(r[M.date]);
+      if (!no || !d) { skipped++; return; }
+      n++;
+      var g = cell(r, "gstin").toUpperCase().replace(/\s+/g, ""), nm = cell(r, "name") || cell(r, "name2"), sup = cell(r, "sup");
+      if (/^(NOTSUPPLIED|NA|N\/A|NONE|NIL|-+)$/.test(g) || g.length !== 15) g = "";   // foreign or missing tax IDs are not GSTINs
+      var sid = sup || g || nm || "UNKNOWN";
+      if (!vmap[sid]) {
+        var ud = cell(r, "udyam"), ms = cell(r, "msme").toLowerCase();
+        vmap[sid] = { supplier_id: sid, name: nm || g || sid, gstin: g, msme: !!ud || ["y", "yes", "true", "1"].indexOf(ms) >= 0, udyam: ud };
+        vlist.push(vmap[sid]);
+      } else if (!vmap[sid].gstin && g) vmap[sid].gstin = g;
+      if (grouped) {
+        lines++;
+        var key = sid + "|" + no + "|" + d, o = gmap[key];
+        if (!o) { o = { ifs_doc_no: cell(r, "doc") || "ROW-" + String(inv.length + 1).padStart(5, "0"), supplier_id: sid, vendor_invoice_no: no, invoice_date: d, taxable: null, cgst: null, sgst: null, igst: null, overseas: false, _bs: {}, _ba: {}, _ball: null }; gmap[key] = o; inv.push(o); }
+        var hd = cell(r, "head").toUpperCase(), cd = cell(r, "code").toUpperCase();
+        if (/RC/.test(cd)) o.overseas = true;                     // a tax code containing RC marks an overseas (reverse-charge) record
+        var rc = /^(RC|IMP)/.test(cd), t = toNum(cell(r, "tax")), b = toNum(cell(r, "taxable"));
+        var isGst = hd === "CGST" || hd === "SGST" || hd === "IGST";
+        if (b != null) {
+          var ab = Math.abs(b);
+          if (M.taxable != null && nrm(head[M.taxable]) === "singlecountbaseinr") o.taxable = (o.taxable || 0) + b;
+          else if (isGst && !rc) {                                  // the base repeats on the CGST, SGST and IGST lines, so count one head only
+            o._ba[hd] = (o._ba[hd] || 0) + ab;                      // every line of that head
+            if (t != null && t !== 0) o._bs[hd] = (o._bs[hd] || 0) + ab;   // only lines that carry tax (GSTR-2B has no nil-rated part)
+          } else o._ball = Math.max(o._ball == null ? ab : o._ball, ab);    // TDS or reverse-charge lines: last resort
+        }
+        if (!rc && t != null && (hd === "CGST" || hd === "SGST" || hd === "IGST")) { var f = hd.toLowerCase(); o[f] = r6((o[f] || 0) + t); }
+      } else {
+        inv.push({ ifs_doc_no: cell(r, "doc") || "ROW-" + String(n).padStart(5, "0"), supplier_id: sid, vendor_invoice_no: no, invoice_date: d,
+          taxable: toNum(cell(r, "taxable")), cgst: toNum(cell(r, "cgst")), sgst: toNum(cell(r, "sgst")), igst: toNum(cell(r, "igst")) });
+      }
+    });
+    if (grouped) inv.forEach(function (o) {
+      if (o.taxable == null) {
+        var pick = null;
+        [o._bs, o._ba].forEach(function (src) { ["CGST", "IGST", "SGST"].forEach(function (h) { if (pick == null && src[h]) pick = src[h]; }); });
+        o.taxable = pick != null ? r6(pick) : o._ball;
+      }
+      // the whole invoice base, nil-rated lines included: GSTR-2B's invoice value covers the whole invoice, so the total check needs it
+      var whole = null;
+      ["CGST", "IGST", "SGST"].forEach(function (h) { if (whole == null && o._ba[h]) whole = o._ba[h]; });
+      o.base_all = whole != null ? r6(whole) : null;
+      delete o._bs; delete o._ba; delete o._ball;
+    });
+    if (!inv.length) return { error: "The columns were found, but no row had both an invoice number and a readable invoice date." + (skipped ? " " + skipped + " rows were skipped." : "") };
+    var noAmt = M.taxable == null && M.cgst == null && M.sgst == null && M.igst == null;
+    return { inv: inv, ven: vlist, msg: "Imported " + inv.length + " invoices from " + vlist.length + " suppliers" + (grouped ? " (from " + lines + " tax lines)" : "") + "." +
+      (skipped ? "\n" + skipped + " rows skipped: no invoice number or date." : "") + (noAmt ? "\nNo amount columns found, so amounts are not compared." : "") };
+  }
+
+  // ---- GSTR-2B ----
+  var GA = {
+    gstin: ["gstinofsupplier", "gstin"], name: ["tradelegalname", "tradename"], inv: ["invoicenumber"], type: ["invoicetype"],
+    date: ["invoicedate"], value: ["invoicevalue"], pos: ["placeofsupply"], rc: ["supplyattractreversecharge", "reversecharge"],
+    taxable: ["taxablevalue"], igst: ["integratedtax"], cgst: ["centraltax"], sgst: ["stateuttax"], cess: ["cess"],
+    period: ["gstr11aiffgstr5period", "gstr1iffgstr5period", "gstr1period"], filed: ["gstr11aiffgstr5filingdate", "gstr1iffgstr5filingdate", "gstr1filingdate"],
+    itc: ["itcavailability"], reason: ["reason"], source: ["source"]
+  };
+  var GN = {
+    gstin: GA.gstin, name: GA.name, date: ["notedate"], value: ["notevalue"], note: ["notenumber"], ntype: ["notetype"],
+    taxable: GA.taxable, igst: GA.igst, cgst: GA.cgst, sgst: GA.sgst, period: GA.period, filed: GA.filed, itc: GA.itc
+  };
+  function mapWith(rows, ALI) {
+    var all = {}; Object.keys(ALI).forEach(function (k) { ALI[k].forEach(function (a) { all[a] = 1; }); });
+    var score = function (h) { return h.filter(function (c) { return all[nrm(c)]; }).length; };
+    var best = null;
+    for (var i = 0; i < Math.min(rows.length, 25); i++) {
+      var top = rows[i] || [], bot = rows[i + 1] || [], w = Math.max(top.length, bot.length), mer = [];
+      for (var c = 0; c < w; c++) mer[c] = String(bot[c] == null ? "" : bot[c]).trim() ? bot[c] : (top[c] == null ? "" : top[c]);
+      var a = score(top), b = score(mer);
+      if (b > a && (!best || b > best.n)) best = { n: b, head: mer, next: i + 2 };
+      else if (!best || a > best.n) best = { n: a, head: top, next: i + 1 };
+    }
+    if (!best || best.n < 4) return null;
+    var hdr = best.head.map(nrm), used = {}, map = {};
+    Object.keys(ALI).forEach(function (f) {
+      for (var j = 0; j < ALI[f].length; j++) {
+        var idx = -1; for (var k = 0; k < hdr.length; k++) if (hdr[k] === ALI[f][j] && !used[k]) { idx = k; break; }
+        if (idx >= 0) { map[f] = idx; used[idx] = 1; break; }
+      }
+    });
+    return { map: map, next: best.next };
+  }
+  function buildGst(sheets) {
+    var b2b = [], cdn = [], only = sheets.length === 1 ? sheets : sheets.filter(function (x) { var k = nrm(x.label); return k === "b2b" || k === "b2bcdnr"; });
+    if (!only.length) return { error: "No sheet named B2B was found. Sheets in this file: " + sheets.map(function (x) { return x.label; }).join(", ") + "." };
+    only.forEach(function (sh) {
+      var nm = mapWith(sh.rows, GN);
+      if (nm && nm.map.note != null && nm.map.gstin != null && nm.map.date != null) {
+        var M = nm.map, c = function (r, f) { return M[f] == null || r[M[f]] == null ? "" : String(r[M[f]]).trim(); };
+        sh.rows.slice(nm.next).forEach(function (r) {
+          if (!r || !c(r, "note") || !toIso(r[M.date])) return;
+          cdn.push({ gstin: c(r, "gstin").toUpperCase(), trade_name: c(r, "name"), note_no: c(r, "note"), note_type: c(r, "ntype"), note_date: toDmy(r[M.date]),
+            cgst: toNum(c(r, "cgst")), sgst: toNum(c(r, "sgst")), igst: toNum(c(r, "igst")), taxable_value: toNum(c(r, "taxable")), gstr1_period: c(r, "period") });
+        });
+        return;
+      }
+      var m = mapWith(sh.rows, GA);
+      if (m && m.map.gstin != null && m.map.inv != null && m.map.date != null) {
+        var M2 = m.map, c2 = function (r, f) { return M2[f] == null || r[M2[f]] == null ? "" : String(r[M2[f]]).trim(); };
+        sh.rows.slice(m.next).forEach(function (r) {
+          if (!r || !c2(r, "inv") || !toIso(r[M2.date])) return;
+          b2b.push({ gstin: c2(r, "gstin").toUpperCase(), trade_name: c2(r, "name"), invoice_no: c2(r, "inv"), invoice_date: toDmy(r[M2.date]),
+            invoice_value: toNum(c2(r, "value")), taxable_value: toNum(c2(r, "taxable")), igst: toNum(c2(r, "igst")), cgst: toNum(c2(r, "cgst")), sgst: toNum(c2(r, "sgst")),
+            gstr1_period: c2(r, "period"), gstr1_filing_date: toDmy(r[M2.filed]), itc_availability: c2(r, "itc"), reason: c2(r, "reason"), source: c2(r, "source") });
+        });
+      }
+    });
+    if (!b2b.length) return { error: "The B2B sheet was found, but it needs the columns GSTIN of supplier, Invoice number and Invoice Date, as in the GSTR-2B download." };
+    return { b2b: b2b, cdn: cdn, msg: "Imported " + b2b.length + " invoices" + (cdn.length ? " and " + cdn.length + " credit/debit notes" : "") + ". Other sheets were ignored." };
+  }
+
+  // ---------------- reconciliation ----------------
+  var TOL = 0.01;   // rupees; set from the "Amount match" choice. The standard is within ₹0.01.
+  function computeRecon() {
+    TOL = params.tol;
+    var LINKTOL = Math.max(TOL, 1);   // linking an invoice that has no GSTIN stays forgiving; the match check below uses TOL
+    var DAY = 86400000;
+    var ms = function (s) { var p = s.split("-").map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    var iso = function (t) { return new Date(t).toISOString().slice(0, 10); };
+    var day = function (y, m0, d) { return Date.UTC(y, m0, d); };
+    var vmap = {}; ifsVen.forEach(function (v) { vmap[v.supplier_id] = v; });
+    var gmap = {}, byInv = {};
+    gstRows.forEach(function (r) {
+      gmap[r.gstin + "|" + normInv(r.invoice_no)] = r;
+      var k = normInv(r.invoice_no); (byInv[k] = byInv[k] || []).push(r);
+    });
+    var a = ms(params.asof);
+    return ifsInv.map(function (r) {
+      var v = vmap[r.supplier_id] || {}, g = (v.gstin || "").trim();
+      var f = g ? gmap[g + "|" + normInv(r.vendor_invoice_no)] : null, via = "";
+      if (!g) {
+        var tot = function (x) { return x.taxable == null ? null : x.taxable + (x.cgst || 0) + (x.sgst || 0) + (x.igst || 0); };
+        var amtOk = function (c) {
+          if (c.taxable_value != null && r.taxable != null) return Math.abs(c.taxable_value - r.taxable) <= LINKTOL;
+          if (c.invoice_value != null && tot(r) != null && (r.cgst != null || r.sgst != null || r.igst != null)) return Math.abs(c.invoice_value - tot(r)) <= 1;
+          return null;
+        };
+        var nm = function (c) { return sameName(v.name || r.supplier_id, c.trade_name); };
+        var de = function (c) { return dmyToIso(c.invoice_date) === r.invoice_date; };
+        var cand = (byInv[normInv(r.vendor_invoice_no)] || []).filter(function (c) { return nm(c) || (de(c) && amtOk(c) === true); });
+        var rank = function (c) { return (de(c) && amtOk(c) === true ? 0 : 2) + (nm(c) ? 0 : 1); };
+        cand.sort(function (x, y) { return rank(x) - rank(y); });
+        if (cand.length) { f = cand[0]; g = f.gstin; via = "name"; }
+      }
+      var y = +r.invoice_date.slice(0, 4), m = +r.invoice_date.slice(5, 7);
+      var vendorDue = day(y, m, 11);
+      var review = Math.max(day(y, m, 18), vendorDue);
+      var ps = portal[g] || "", vc, why = "";
+      if (!g) { vc = "Not Applicable"; why = "No GSTIN in IFS and no GSTR-2B row with this invoice number and supplier name, so no GST credit"; }
+      else if (!gstinOk(g)) { vc = "Invalid"; why = "GSTIN fails format or checksum"; }
+      else if (ps === "Cancelled" || ps === "Inactive" || ps === "Not found") { vc = "Invalid"; why = ps === "Not found" ? "GSTIN not found on the GST portal" : "Registration is " + ps; }
+      else if (ps && ps !== "Active" && ps !== "Pending" && ps !== "Unknown") { vc = "Requires Review"; why = "Registration status is " + ps; }
+      else if (v.msme && !v.udyam) { vc = "Requires Review"; why = "Marked MSME with no Udyam number"; }
+      else { vc = ps === "Active" ? "Valid" : "Not checked"; }
+      var diffs = [], rc;
+      if (vc === "Invalid" || vc === "Not Applicable") rc = "Skipped";
+      else if (!f) rc = a <= vendorDue ? "Pending filing" : "Missing in filing";
+      else {
+        var eq = function (x, z) { return x == null || z == null || Math.abs(x - z) <= TOL + 1e-9; };   // a blank on either side is skipped
+        if (dmyToIso(f.invoice_date) !== r.invoice_date) diffs.push("invoice date");
+        var both = function (n, a, b) { return n + " (IFS " + fmtD.format(a) + ", GSTR-2B " + fmtD.format(b) + ")"; };
+        if (!eq(f.taxable_value, r.taxable)) diffs.push(both("taxable value", r.taxable, f.taxable_value));
+        if (!eq(f.cgst, r.cgst)) diffs.push(both("CGST", r.cgst, f.cgst));
+        if (!eq(f.sgst, r.sgst)) diffs.push(both("SGST", r.sgst, f.sgst));
+        if (!eq(f.igst, r.igst)) diffs.push(both("IGST", r.igst, f.igst));
+        // invoice total: GSTR-2B invoice value against IFS taxable + CGST + SGST + IGST, within ₹1. Only when IFS has tax amounts.
+        if ((r.cgst != null || r.sgst != null || r.igst != null) && r.taxable != null && f.invoice_value != null) {
+          var itotal = (r.base_all != null ? r.base_all : r.taxable) + (r.cgst || 0) + (r.sgst || 0) + (r.igst || 0);
+          if (Math.abs(f.invoice_value - itotal) > 1 + 1e-9) diffs.push(both("invoice total", itotal, f.invoice_value));
+        }
+        rc = diffs.length ? "Mismatched" : "Matched";
+      }
+      var open = rc === "Pending filing" || rc === "Missing in filing" || rc === "Mismatched";
+      var alert = open && a >= review - 5 * DAY;
+      var action;
+      if (vc === "Not Applicable") action = "No GST credit; matching skipped";
+      else if (vc === "Invalid") action = "Finance to review vendor registration";
+      else if (vc === "Requires Review") action = "Finance to review: " + why;
+      else if (rc === "Matched" && f.itc_availability === "No") action = "GSTR-2B marks ITC unavailable: " + (f.reason || "no reason given");
+      else if (rc === "Matched") action = "Eligible for Finance review" + (via ? "; no GSTIN in IFS, linked by invoice number with supplier name or date and amount, confirm" : "");
+      else if (rc === "Mismatched") action = "Ask vendor to amend " + diffs.join("; ");
+      else if (rc === "Pending filing") action = "Wait; vendor due " + iso(vendorDue);
+      else action = "Follow up with vendor to file";
+      var gstAmt = (r.cgst == null && r.sgst == null && r.igst == null) ? null : r6((r.cgst || 0) + (r.sgst || 0) + (r.igst || 0));
+      return {
+        ifs_doc_no: r.ifs_doc_no, vendor_invoice_no: r.vendor_invoice_no, invoice_date: r.invoice_date, vendor: v.name || r.supplier_id,
+        gstin: g ? (via ? g + " (from GSTR-2B)" : g) : "—", gst_key: f ? f.gstin + "|" + normInv(f.invoice_no) : "", vendor_check: vc, vendor_note: why, recon: rc,
+        diffs: diffs.length ? diffs.join("; ") : "—", vendor_due: iso(vendorDue), review_by: iso(review), alert: alert ? "Yes" : "No",
+        itc: f ? (f.itc_availability || "—") : "—", action: action, taxable: r.taxable, gst: gstAmt, overseas: !!r.overseas
+      };
+    });
+  }
+
+  function scoped() { return params.vendor ? recon.filter(function (r) { return r.vendor === params.vendor; }) : recon; }
+  function viewRows() {
+    var s = params.status;
+    var hit = function (r) {
+      return s === "ALERTS" ? r.alert === "Yes" : s === "ISSUES" ? isIssue(r) : s === "ITCNO" ? r.itc === "No"
+        : s === "RISK" ? (r.recon === "Mismatched" || r.recon === "Missing in filing" || r.vendor_check === "Invalid") : r.recon === s;
+    };
+    var rows = scoped().filter(function (r) { return !s || hit(r); });
+    if (sortBy) {
+      var f = sortBy.f, d = sortBy.d, num = f === "taxable" || f === "gst";
+      rows = rows.slice().sort(function (x, y) {
+        var c = num ? ((x[f] == null ? -Infinity : x[f]) - (y[f] == null ? -Infinity : y[f])) : String(x[f]).localeCompare(String(y[f]), undefined, { numeric: true });
+        return (c === 0 || isNaN(c)) ? 0 : d * (c < 0 ? -1 : 1);
+      });
+    } else {
+      rows = rows.slice().sort(function (x, y) {
+        return (x.alert === y.alert ? 0 : x.alert === "Yes" ? -1 : 1) || (x.review_by < y.review_by ? -1 : x.review_by > y.review_by ? 1 : 0) || (x.ifs_doc_no < y.ifs_doc_no ? -1 : 1);
+      });
+    }
+    return rows;
+  }
+  function isIssue(r) { return !r.overseas && (r.vendor_check === "Invalid" || r.vendor_check === "Requires Review" || r.vendor_check === "Not Applicable"); }
+
+  function gstOnly() {
+    var used = {}; recon.forEach(function (r) { if (r.gst_key) used[r.gst_key] = 1; });
+    var v = params.vendor || "";
+    return gstRows.filter(function (r) { return !used[r.gstin + "|" + normInv(r.invoice_no)] && (!v || sameName(v, r.trade_name)); })
+      .map(function (r) {
+        return { vendor: r.trade_name, invoice_no: r.invoice_no, invoice_date: dmyToIso(r.invoice_date),
+          gst: (r.cgst == null && r.sgst == null && r.igst == null) ? null : r6((r.cgst || 0) + (r.sgst || 0) + (r.igst || 0)),
+          period: r.gstr1_period, filed_on: dmyToIso(r.gstr1_filing_date) };
+      }).sort(function (a, b) { return a.filed_on < b.filed_on ? 1 : a.filed_on > b.filed_on ? -1 : 0; });
+  }
+  function cdnView() {
+    var v = params.vendor || "";
+    return cdnRows.filter(function (r) { return !v || sameName(v, r.trade_name); }).map(function (r) {
+      var hasTax = !(r.cgst == null && r.sgst == null && r.igst == null);
+      return { note_no: r.note_no, note_type: r.note_type, note_date: dmyToIso(r.note_date), vendor: r.trade_name,
+        tax: hasTax ? r6((r.cgst || 0) + (r.sgst || 0) + (r.igst || 0)) : null, period: r.gstr1_period };
+    }).sort(function (a, b) { return a.note_date < b.note_date ? 1 : a.note_date > b.note_date ? -1 : 0; });
+  }
+  function kpis() {
+    var view = scoped(), n = function (f) { return view.filter(f).length; };
+    var hasAmt = view.some(function (r) { return r.gst != null; });
+    var sum = function (f) { return hasAmt ? Math.round(view.filter(f).reduce(function (s, r) { return s + (r.gst || 0); }, 0)) : null; };
+    var matched = n(function (r) { return r.recon === "Matched"; }), mism = n(function (r) { return r.recon === "Mismatched"; });
+    var pend = n(function (r) { return r.recon === "Pending filing"; }), miss = n(function (r) { return r.recon === "Missing in filing"; });
+    var reconcilable = matched + mism + miss, ub = gstOnly();
+    var cd = cdnView(), credit = 0, debit = 0;
+    cd.forEach(function (r) { if (r.tax != null) { if (r.note_type === "Credit Note") credit += r.tax; else if (r.note_type === "Debit Note") debit += r.tax; } });
+    return { total: view.length, matched: matched, mismatched: mism, pending: pend, missing: miss, rate: reconcilable ? Math.round(100 * matched / reconcilable) : 0,
+      issues: n(isIssue), alerts: n(function (r) { return r.alert === "Yes"; }), itc: n(function (r) { return r.itc === "No"; }),
+      gstMatched: sum(function (r) { return r.recon === "Matched"; }), gstPending: sum(function (r) { return r.recon === "Pending filing"; }),
+      gstRisk: sum(function (r) { return r.recon === "Mismatched" || r.recon === "Missing in filing" || r.vendor_check === "Invalid"; }),
+      unbooked: ub.length, notes: cd.length, netCredit: Math.round(credit - debit) };
+  }
+
+  // ---------------- drawing ----------------
+  var RC_CLS = { "Matched": "b-good", "Valid": "b-good", "Mismatched": "b-warn", "Requires Review": "b-warn", "Missing in filing": "b-bad", "Invalid": "b-bad", "Pending filing": "b-na", "Skipped": "b-na", "Not Applicable": "b-na", "Not checked": "b-na", "—": "b-na" };
+  function badge(t) { return '<span class="badge ' + (RC_CLS[t] || "b-na") + '">' + esc(t) + "</span>"; }
+  var money = function (v) { return v == null ? "—" : fmtD.format(v); };
+
+  function drawSteps() {
+    var s1 = ifsInv.length > 0, s2 = gstRows.length > 0, s3 = s1 && s2;
+    var one = function (n, t, done, now) { return '<span class="step' + (done ? " done" : now ? " now" : "") + '"><i>' + (done ? "✓" : n) + "</i>" + t + "</span>"; };
+    $("steps").innerHTML = one(1, "Import IFS invoices", s1, !s1) + one(2, "Import GSTR-2B", s2, s1 && !s2) + one(3, "Review and download", false, s3);
+    $("importPanel").classList.toggle("compact", s1 && s2);
+  }
+
+  function drawHero(k) {
+    var pct = Math.max(0, Math.min(100, k.rate)), r = 46, c = 2 * Math.PI * r;
+    var d = new Date(params.asof + "T00:00:00");
+    var when = isNaN(d) ? params.asof : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    var take = (params.vendor ? esc(params.vendor) + ": as of " : "As of ") + esc(when) + ", <b>" + fmtN(k.matched) + "</b> of <b>" + fmtN(k.total) + "</b> IFS invoices match the vendor filing. " +
+      "<b>" + fmtN(k.alerts) + "</b> need action before the review date" + (k.gstRisk == null ? "." : ", and <b>₹" + fmtN(k.gstRisk) + "</b> of GST is at risk.");
+    var chip = function (l, v) { return '<span class="chip">' + esc(l) + "<b>" + esc(v) + "</b></span>"; };
+    $("hero").innerHTML =
+      '<svg class="ring" width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="Match rate ' + pct + ' percent"><circle cx="62" cy="62" r="' + r + '" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="12"/>' +
+      '<circle cx="62" cy="62" r="' + r + '" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (c * pct / 100) + " " + c + '" transform="rotate(-90 62 62)"/>' +
+      '<text x="62" y="68" text-anchor="middle" font-size="26" font-weight="800">' + pct + '%</text><text x="62" y="86" text-anchor="middle" font-size="11" opacity=".85">match rate</text></svg>' +
+      '<div class="txt"><div class="rcap">Invoice reconciliation</div><p class="take">' + take + '</p><div class="chips">' +
+      chip("IFS invoices", fmtN(ifsInv.length)) + chip("GSTR-2B rows", fmtN(gstRows.length)) + chip("Suppliers", fmtN(ifsVen.length)) + chip("Credit/debit notes", fmtN(cdnRows.length)) + "</div></div>";
+  }
+
+  function drawAll() {
+    drawSteps();
+    var has = ifsInv.length > 0;
+    $("resPanel").hidden = !has; $("lowerPanels").hidden = !has; $("vendPanel").hidden = !has;
+    $("cdnPanel").hidden = !(has && cdnRows.length);
+    if (!has) return;
+    recon = computeRecon();
+    $("asof").value = params.asof;
+    var vendors = Array.from(new Set(recon.map(function (r) { return r.vendor; }))).sort();
+    $("vendorSel").innerHTML = '<option value="">All vendors</option>' + vendors.map(function (v) { return "<option>" + esc(v) + "</option>"; }).join("");
+    $("vendorSel").value = params.vendor; $("statusSel").value = params.status; $("tolSel").value = params.tolKey;
+    $("asofSub").textContent = "As of " + params.asof + (params.vendor ? " · " + params.vendor : "");
+    $("amtNote").textContent = gstRows.length && !gstRows.some(function (r) { return r.taxable_value != null; })
+      ? "The GSTR-2B file has no amounts, so matching compares invoice number and date only." : (!gstRows.length ? "No GSTR-2B file imported yet, so every invoice shows as Pending or Missing. Import the GSTR-2B file to match them." : "");
+    drawVendors(); drawHero(kpis()); drawKpis(); drawCharts(); drawTable(); drawEmail(); drawLower();
+    VT.initInfo($("resPanel"));
+  }
+
+  function drawVendors() {
+    var gs = {}; recon.forEach(function (r) { var g = r.gstin.replace(" (from GSTR-2B)", ""); if (g !== "—") gs[g] = 1; });
+    var all = Object.keys(gs), valid = all.filter(gstinOk), checked = valid.filter(function (g) { return portal[g] && portal[g] !== "Pending"; });
+    var toAdd = valid.filter(function (g) { return !watched[g]; });
+    $("vendSub").textContent = all.length + " vendor GSTINs · " + checked.length + " with a portal status";
+    var bad = all.length - valid.length;
+    $("vendNote").textContent = bad ? bad + (bad === 1 ? " GSTIN fails" : " GSTINs fail") + " the format test and shows as Invalid. " : "";
+    $("vendNote").textContent += toAdd.length
+      ? toAdd.length + (toAdd.length === 1 ? " valid GSTIN is" : " valid GSTINs are") + " not on your Vendor Dashboard. Add them there, type a CAPTCHA for each, and their status feeds this page."
+      : "All valid GSTINs are on your Vendor Dashboard. Open it to check any that are still pending.";
+    $("addVendors").disabled = !toAdd.length; $("addVendors").dataset.n = toAdd.length;
+  }
+
+  var KP = [
+    ["total", "IFS invoices", "In current view", "", ""], ["rate", "Match rate", "Matched of reconcilable", "", "k-good"],
+    ["matched", "Matched", "Eligible for Finance review", "Matched", "k-good"], ["mismatched", "Mismatched", "Differs from vendor filing", "Mismatched", "k-warn"],
+    ["pending", "Pending filing", "Vendor not yet due", "Pending filing", "k-na"], ["missing", "Missing in filing", "Past vendor due date", "Missing in filing", "k-bad"],
+    ["issues", "Vendor issues", "Invalid, review or no GSTIN (RC codes left out)", "ISSUES", "k-warn"], ["alerts", "Open alerts", "Within 5 days of review date", "ALERTS", "k-bad"],
+    ["gstMatched", "GST matched ₹", "Ready for Finance review", "Matched", "k-good"], ["gstPending", "GST awaiting filing ₹", "Vendor not yet due", "Pending filing", "k-na"],
+    ["gstRisk", "GST at risk ₹", "Mismatched, missing, invalid vendor", "RISK", "k-bad"], ["unbooked", "Filed but not in IFS", "GST rows with no IFS invoice", "", "k-warn"],
+    ["itc", "ITC unavailable", "GSTR-2B says ITC not available", "ITCNO", "k-warn"]
+  ];
+  var BAR = { "Matched": "var(--good)", "Mismatched": "#E0952B", "Pending filing": "var(--na)", "Missing in filing": "var(--bad)", "Skipped": "#9a98b8" };
+  function drawKpis() {
+    var k = kpis();
+    var html = KP.map(function (p) {
+      var v = k[p[0]]; v = v == null ? "—" : (p[0] === "rate" ? v + "%" : fmtN(v));
+      var clk = p[3] ? ' clk" role="button" tabindex="0" aria-pressed="' + (params.status === p[3]) + '" data-f="' + esc(p[3]) : "";
+      return '<div class="kpi ' + p[4] + (params.status && params.status === p[3] ? " on" : "") + clk + '"><div class="lbl">' + esc(p[1]) + '</div><div class="val">' + esc(v) + '</div><div class="note">' + esc(p[2]) + "</div></div>";
+    }).join("");
+    if (cdnRows.length) html += '<div class="kpi"><div class="lbl">Net ITC reduction ₹</div><div class="val">' + fmtN(k.netCredit) + '</div><div class="note">Credit notes less debit notes</div></div>';
+    $("kpis").innerHTML = html;
+  }
+
+  function drawCharts() {
+    var view = scoped(), order = ["Matched", "Mismatched", "Pending filing", "Missing in filing", "Skipped"];
+    var counts = order.map(function (s) { return [s, view.filter(function (r) { return r.recon === s; }).length]; });
+    var max = Math.max.apply(null, counts.map(function (c) { return c[1]; }).concat([1]));
+    $("mixSub").textContent = view.length + " invoices";
+    $("mixBars").innerHTML = counts.map(function (c) {
+      var dim = params.status && params.status !== c[0];
+      return '<button class="hrow' + (dim ? " dim" : "") + '" type="button" data-s="' + esc(c[0]) + '" aria-label="' + esc(c[0] + ": " + c[1]) + '"><span class="nm">' + esc(c[0]) +
+        '</span><span class="track"><span class="bar" style="width:' + Math.max(2, c[1] / max * 100) + '%;background:' + BAR[c[0]] + '"></span></span><span class="ct">' + c[1] + "</span></button>";
+    }).join("");
+    var by = {};
+    recon.forEach(function (r) {
+      if (!(r.recon === "Mismatched" || r.recon === "Missing in filing" || r.vendor_check === "Invalid")) return;
+      by[r.vendor] = (by[r.vendor] || 0) + (r.gst || 0);
+    });
+    var rows = Object.keys(by).map(function (v) { return [v, Math.round(by[v])]; }).filter(function (r) { return r[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
+    var rmax = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
+    $("riskSub").textContent = rows.length ? "Top " + rows.length + " vendors" : "";
+    $("riskBars").innerHTML = rows.length ? rows.map(function (r) {
+      var dim = params.vendor && params.vendor !== r[0];
+      return '<button class="hrow' + (dim ? " dim" : "") + '" type="button" data-v="' + esc(r[0]) + '" aria-label="' + esc(r[0] + ": ₹" + fmtN(r[1])) + '" title="' + esc(r[0]) + '"><span class="nm">' + esc(r[0]) +
+        '</span><span class="track"><span class="bar" style="width:' + Math.max(2, r[1] / rmax * 100) + '%;background:var(--bad)"></span></span><span class="ct">₹' + fmtN(r[1]) + "</span></button>";
+    }).join("") : '<div class="muted">No GST at risk in this view.</div>';
+  }
+
+  var COLS = [["ifs_doc_no", "IFS doc"], ["vendor_invoice_no", "Vendor invoice"], ["invoice_date", "Date"], ["vendor", "Vendor"], ["gstin", "GSTIN"], ["taxable", "Taxable ₹"], ["gst", "GST ₹"],
+    ["vendor_check", "Vendor check"], ["recon", "Reconciliation"], ["itc", "GSTR-2B ITC"], ["diffs", "Mismatch reasons"], ["review_by", "Review by"], ["alert", "Alert"], ["action", "Next step"]];
+  var COLS_DEF = COLS.slice(), COL_KEY = "vt_ifs_cols";
+  (function () {
+    try {
+      var saved = JSON.parse(localStorage.getItem(COL_KEY) || "null");
+      if (saved && saved.length === COLS_DEF.length) {
+        var by = {}; COLS_DEF.forEach(function (c) { by[c[0]] = c; });
+        var next = saved.map(function (k) { return by[k]; });
+        if (next.every(Boolean) && new Set(saved).size === COLS_DEF.length) COLS = next;
+      }
+    } catch (e) { /* default order */ }
+  })();
+  function saveCols() { try { localStorage.setItem(COL_KEY, JSON.stringify(COLS.map(function (c) { return c[0]; }))); } catch (e) {} }
+  function moveCol(from, to) {
+    if (from === to || from < 0 || to < 0 || to >= COLS.length) return;
+    var c = COLS.splice(from, 1)[0]; COLS.splice(to, 0, c); saveCols(); drawTable();
+  }
+  function colIndex(f) { for (var i = 0; i < COLS.length; i++) if (COLS[i][0] === f) return i; return -1; }
+  function drawTable() {
+    $("invHead").innerHTML = "<tr>" + COLS.map(function (c) {
+      var on = sortBy && sortBy.f === c[0];
+      return '<th class="s' + (on ? " on" : "") + '" tabindex="0" draggable="true" title="Click to sort. Drag to move this column, or press Alt + arrow keys." data-f="' + c[0] + '"' + (on ? ' data-arrow="' + (sortBy.d > 0 ? "▲" : "▼") + '"' : "") + ">" + esc(c[1]) + "</th>";
+    }).join("") + "</tr>";
+    var rows = viewRows();
+    $("invBody").innerHTML = rows.slice(0, shown).map(function (r) {
+      var cells = COLS.map(function (c) {
+        var f = c[0], v = r[f];
+        if (f === "taxable" || f === "gst") return '<td class="n">' + money(v) + "</td>";
+        if (f === "vendor_check" || f === "recon" || f === "itc") return "<td>" + badge(v) + "</td>";
+        if (f === "gstin") return '<td class="mono">' + esc(v) + "</td>";
+        if (f === "alert") return '<td' + (v === "Yes" ? ' style="color:var(--bad);font-weight:700"' : "") + ">" + esc(v) + "</td>";
+        return "<td>" + esc(v == null || v === "" ? "—" : v) + "</td>";
+      }).join("");
+      var rc = { "Matched": "good", "Mismatched": "warn", "Missing in filing": "bad", "Pending filing": "na", "Skipped": "na" }[r.recon] || "na";
+      return '<tr class="rowc rc-' + rc + (r.ifs_doc_no === sel ? " sel" : "") + '" tabindex="0" data-k="' + esc(r.ifs_doc_no) + '">' + cells + "</tr>";
+    }).join("");
+    var n = rows.length;
+    $("invMore").innerHTML = '<span class="muted">' + (n ? "Showing " + Math.min(shown, n) + " of " + n + " invoices" : "No invoices match these filters.") + "</span>" +
+      (n > shown ? '<button class="btn alt sm" id="moreBtn" type="button">Show more</button>' : "");
+  }
+
+  function drawEmail() {
+    var rows = viewRows(), r = rows.find(function (x) { return x.ifs_doc_no === sel; });
+    if (!r) { $("emailBox").innerHTML = '<div class="muted">Click an invoice row to see its email draft.</div>'; return; }
+    var m = (r.taxable == null && r.gst == null) ? "amounts not provided" : "₹" + fmtD.format(r.taxable || 0) + " taxable, ₹" + fmtD.format(r.gst || 0) + " GST";
+    var head = "Invoice " + r.vendor_invoice_no + " dated " + r.invoice_date + " (" + m + ")", subj, body;
+    if (r.vendor_check === "Invalid" || r.vendor_check === "Requires Review") { subj = "Please confirm your GST registration details"; body = "We could not validate your registration for " + head + ". Reason: " + r.vendor_note + ". Please share your current GSTIN registration and, where applicable, Udyam details."; }
+    else if (r.recon === "Missing in filing") { subj = "Please file invoice " + r.vendor_invoice_no; body = head + " does not appear in your GST filing, and the filing date was " + r.vendor_due + ". Please file it or share the filing reference."; }
+    else if (r.recon === "Pending filing") { subj = "Reminder: invoice " + r.vendor_invoice_no + " filing due " + r.vendor_due; body = head + " is not in your filing yet. This is a reminder to include it by " + r.vendor_due + "."; }
+    else if (r.recon === "Mismatched") { subj = "Please correct invoice " + r.vendor_invoice_no + " in your GST filing"; body = head + " differs from your filing in: " + r.diffs + ". Please amend the filing or confirm the correct values."; }
+    else { subj = ""; body = r.vendor_check === "Not Applicable" ? "This vendor has no GSTIN, so no GST credit or follow-up applies." : "Invoice " + r.vendor_invoice_no + " matches the vendor filing."; }
+    if (!subj) { $("emailBox").innerHTML = '<p class="email"><span class="subj">No vendor email needed</span>\n\n' + esc(body) + "</p>"; return; }
+    var text = "Dear " + r.vendor + " team,\n\n" + body + "\n\nThank you,\nFinance team";
+    var q = "subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(text.replace(/\n/g, "\r\n"));
+    $("emailBox").innerHTML = '<p class="email"><span class="subj">To: ' + esc(r.vendor) + "\nSubject: " + esc(subj) + "</span>\n\n" + esc(text) + "\n\n(Draft only. Not sent.)</p>" +
+      '<div class="controls"><a class="btn sm" style="text-decoration:none;display:inline-flex;align-items:center" href="mailto:?' + q + '">Open in Outlook app</a>' +
+      '<a class="btn alt sm" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://outlook.office.com/mail/deeplink/compose?' + q + '">Open in Outlook on the web</a></div>';
+  }
+
+  function drawLower() {
+    var ub = gstOnly();
+    $("ubSub").textContent = ub.length ? ub.length + " rows" : "";
+    $("ubBody").innerHTML = ub.slice(0, ubShown).map(function (r) {
+      return "<tr><td>" + esc(r.vendor) + "</td><td>" + esc(r.invoice_no) + "</td><td>" + esc(r.invoice_date) + '</td><td class="n">' + money(r.gst) + "</td><td>" + esc(r.period) + "</td></tr>";
+    }).join("") || '<tr><td colspan="5" class="muted">None.</td></tr>';
+    $("ubMore").innerHTML = ub.length > ubShown ? '<span class="muted">Showing ' + ubShown + " of " + ub.length + '</span><button class="btn alt sm" id="ubMoreBtn" type="button">Show more</button>' : "";
+    var cd = cdnView();
+    $("cdnSub").textContent = cd.length + " notes";
+    $("cdnBody").innerHTML = cd.slice(0, 25).map(function (r) {
+      return "<tr><td>" + esc(r.vendor) + "</td><td>" + esc(r.note_no) + "</td><td>" + esc(r.note_type) + "</td><td>" + esc(r.note_date) + '</td><td class="n">' + money(r.tax) + "</td><td>" + esc(r.period) + "</td></tr>";
+    }).join("");
+  }
+
+  // ---------------- events ----------------
+  $("kpis").addEventListener("click", function (e) { var c = e.target.closest(".kpi.clk"); if (c) pickStatus(c.dataset.f); });
+  $("kpis").addEventListener("keydown", function (e) { if (e.key !== "Enter" && e.key !== " ") return; var c = e.target.closest(".kpi.clk"); if (c) { e.preventDefault(); pickStatus(c.dataset.f); } });
+  function pickStatus(f) { params.status = params.status === f ? "" : f; shown = 25; drawAll(); }
+  $("mixBars").addEventListener("click", function (e) { var b = e.target.closest(".hrow"); if (b) pickStatus(b.dataset.s); });
+  $("riskBars").addEventListener("click", function (e) { var b = e.target.closest(".hrow"); if (b) { params.vendor = params.vendor === b.dataset.v ? "" : b.dataset.v; shown = 25; drawAll(); } });
+  $("asof").addEventListener("change", function () { if ($("asof").value) { params.asof = $("asof").value; drawAll(); } });
+  $("tolSel").addEventListener("change", function () { params.tolKey = $("tolSel").value; params.tol = +params.tolKey; drawAll(); });
+  $("vendorSel").addEventListener("change", function () { params.vendor = $("vendorSel").value; shown = 25; drawAll(); });
+  $("statusSel").addEventListener("change", function () { params.status = $("statusSel").value; shown = 25; drawAll(); });
+  $("reset").addEventListener("click", function () { COLS = COLS_DEF.slice(); saveCols(); params.vendor = ""; params.status = ""; sortBy = null; shown = 25; drawAll(); });
+  $("invHead").addEventListener("click", function (e) { var th = e.target.closest("th.s"); if (th) sortCol(th.dataset.f); });
+  $("invHead").addEventListener("keydown", function (e) { if (e.key !== "Enter" && e.key !== " ") return; var th = e.target.closest("th.s"); if (th) { e.preventDefault(); sortCol(th.dataset.f); } });
+  var dragF = null;
+  function clearOver() { $("invHead").querySelectorAll("th").forEach(function (t) { t.classList.remove("over", "dragging"); }); }
+  $("invHead").addEventListener("dragstart", function (e) {
+    var th = e.target.closest("th.s"); if (!th) return; dragF = th.dataset.f; th.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", dragF); } catch (x) {}
+  });
+  $("invHead").addEventListener("dragover", function (e) {
+    if (!dragF) return; var th = e.target.closest("th.s"); if (!th) return; e.preventDefault(); e.dataTransfer.dropEffect = "move";
+    $("invHead").querySelectorAll("th.over").forEach(function (t) { if (t !== th) t.classList.remove("over"); }); th.classList.add("over");
+  });
+  $("invHead").addEventListener("drop", function (e) {
+    if (!dragF) return; e.preventDefault(); var th = e.target.closest("th.s"), f = dragF; dragF = null; clearOver();
+    if (th) moveCol(colIndex(f), colIndex(th.dataset.f));
+  });
+  $("invHead").addEventListener("dragend", function () { dragF = null; clearOver(); });
+  $("invHead").addEventListener("keydown", function (e) {
+    if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    var th = e.target.closest("th.s"); if (!th) return; e.preventDefault();
+    var f = th.dataset.f, i = colIndex(f); moveCol(i, i + (e.key === "ArrowRight" ? 1 : -1));
+    var again = $("invHead").querySelector('th[data-f="' + f + '"]'); if (again) again.focus();
+  });
+  function sortCol(f) { sortBy = !sortBy || sortBy.f !== f ? { f: f, d: 1 } : (sortBy.d === 1 ? { f: f, d: -1 } : null); drawTable(); }
+  function pickRow(tr) { if (!tr) return; sel = tr.dataset.k; $("invBody").querySelectorAll("tr").forEach(function (x) { x.classList.toggle("sel", x === tr); }); drawEmail(); }
+  $("invBody").addEventListener("click", function (e) { pickRow(e.target.closest("tr.rowc")); });
+  $("invBody").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { var tr = e.target.closest("tr.rowc"); if (tr) { e.preventDefault(); pickRow(tr); } } });
+  $("invMore").addEventListener("click", function (e) { if (e.target.id === "moreBtn") { shown += 25; drawTable(); } });
+  $("ubMore").addEventListener("click", function (e) { if (e.target.id === "ubMoreBtn") { ubShown += 25; drawLower(); } });
+
+  // file inputs
+  function wire(dropId, inputId, handler) {
+    var drop = $(dropId), input = $(inputId);
+    ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+    ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+    drop.addEventListener("drop", function (e) { if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
+    drop.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+    input.addEventListener("change", function () { if (input.files[0]) handler(input.files[0]); input.value = ""; });
+  }
+  function state(id, text, cls) { var el = $(id); el.textContent = text; el.className = "filestate" + (cls ? " " + cls : ""); }
+  function loadIfs(sheets, label) {
+    var res = buildIfs(sheets);
+    if (res.error) { state("ifsState", res.error, "bad"); return; }
+    ifsInv = res.inv; ifsVen = res.ven; sel = null; shown = 25; params.vendor = ""; params.status = "";
+    state("ifsState", label + "\n" + res.msg, "ok"); drawAll(); loadPortal();
+  }
+  function loadGst(sheets, label) {
+    var res = buildGst(sheets);
+    if (res.error) { state("gstState", res.error, "bad"); return; }
+    gstRows = res.b2b; cdnRows = res.cdn; ubShown = 8;
+    state("gstState", label + "\n" + res.msg, "ok"); drawAll();
+  }
+  wire("dropIfs", "ifsFile", function (file) {
+    state("ifsState", "Reading " + file.name + "…");
+    readSheets(file).then(function (sheets) { loadIfs(sheets, file.name); }).catch(function (e) { state("ifsState", e.message, "bad"); });
+  });
+  wire("dropGst", "gstFile", function (file) {
+    state("gstState", "Reading " + file.name + "…");
+    readSheets(file).then(function (sheets) { loadGst(sheets, file.name); }).catch(function (e) { state("gstState", e.message, "bad"); });
+  });
+
+  // Beta: import from an API. JSON list of records, or CSV text, is turned into the same sheet shape a file gives.
+  function recordsToSheets(data) {
+    var list = data;
+    if (!Array.isArray(list) && list && typeof list === "object") {
+      var keys = ["data", "value", "rows", "results", "records", "items", "invoices", "b2b"];
+      for (var i = 0; i < keys.length && !Array.isArray(list); i++) if (Array.isArray(data[keys[i]])) list = data[keys[i]];
+    }
+    if (!Array.isArray(list) || !list.length || typeof list[0] !== "object" || Array.isArray(list[0])) throw new Error("The API did not return a list of records.");
+    var heads = [], seen = {};
+    list.forEach(function (r) { Object.keys(r).forEach(function (k) { if (!seen[k] && (r[k] === null || typeof r[k] !== "object")) { seen[k] = 1; heads.push(k); } }); });
+    var rows = [heads]; list.forEach(function (r) { rows.push(heads.map(function (k) { return r[k] == null ? "" : r[k]; })); });
+    return [{ label: "API", rows: rows }];
+  }
+  function apiImport(kind, load) {
+    var url = $(kind + "Url").value.trim(), tok = $(kind + "Tok").value.trim(), st = kind + "State", btn = $(kind + "Fetch");
+    if (!/^https?:\/\//i.test(url)) { state(st, "Enter the full API address, starting with https://", "bad"); return; }
+    if (!window.fetch) { state(st, "This browser cannot call an API.", "bad"); return; }
+    var opts = { headers: { "Accept": "application/json, text/csv" }, credentials: "omit", cache: "no-store" };
+    if (tok) opts.headers["Authorization"] = "Bearer " + tok;
+    btn.disabled = true; state(st, "Fetching from the API…");
+    fetch(url, opts).then(function (r) {
+      if (!r.ok) throw new Error("The API answered " + r.status + (r.status === 401 || r.status === 403 ? " (check the access token)." : "."));
+      return r.text();
+    }).then(function (txt) {
+      if (txt.length > 10 * 1024 * 1024) throw new Error("The API response is too large (max 10 MB).");
+      var sheets;
+      try { sheets = recordsToSheets(JSON.parse(txt)); }
+      catch (e) {
+        if (e instanceof SyntaxError) {
+          if (!window.XLSX) throw new Error("The Excel reader could not load.");
+          var wb = XLSX.read(txt, { type: "string" });
+          sheets = wb.SheetNames.map(function (n) { return { label: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "", raw: true }) }; });
+        } else throw e;
+      }
+      load(sheets, "API: " + url.replace(/^https?:\/\//i, "").split("?")[0].slice(0, 60));
+    }).catch(function (e) {
+      state(st, (e instanceof TypeError ? "Could not reach the API. Check the address, and that the API allows this page to read it (CORS)." : e.message), "bad");
+    }).then(function () { btn.disabled = false; });
+  }
+  $("ifsFetch").addEventListener("click", function () { apiImport("ifs", loadIfs); });
+  $("gstFetch").addEventListener("click", function () { apiImport("gst", loadGst); });
+  $("clearAll").addEventListener("click", function () {
+    ifsInv = []; ifsVen = []; gstRows = []; cdnRows = []; recon = []; sel = null; sortBy = null; params.vendor = ""; params.status = "";
+    state("ifsState", "No IFS file yet."); state("gstState", "No GSTR-2B file yet."); note(""); drawAll();
+  });
+
+  // portal status from the Vendor Dashboard watchlist
+  function loadPortal() {
+    VT.post("/api/watchlist/list", {}).then(function (j) {
+      portal = {}; watched = {};
+      (j.vendors || []).forEach(function (v) { watched[v.gstin] = true; portal[v.gstin] = v.status; });
+      if (ifsInv.length) drawAll();
+    }).catch(function () { /* the page still works without portal statuses */ });
+  }
+  $("addVendors").addEventListener("click", function () {
+    var gs = {}; recon.forEach(function (r) { var g = r.gstin.replace(" (from GSTR-2B)", ""); if (g !== "—" && gstinOk(g) && !watched[g]) gs[g] = 1; });
+    var list = Object.keys(gs);
+    if (!list.length) return;
+    $("addVendors").disabled = true; note("Adding " + list.length + " vendors to the Vendor Dashboard…");
+    var i = 0, added = 0, fail = "";
+    (function next() {
+      if (i >= list.length) { note(added + " vendors added. Open the Vendor Dashboard to check their status." + (fail ? " " + fail : ""), !!fail && !added); loadPortal(); return; }
+      VT.post("/api/watchlist/add", { gstin: list[i++] }).then(function () { added++; }).catch(function (e) { fail = e.message; i = list.length; }).then(next);
+    })();
+  });
+
+  // Excel download: exactly what the table shows after the filters
+  $("exportXlsx").addEventListener("click", function () {
+    var rows = viewRows(), k = kpis();
+    var inv = [COLS.map(function (c) { return c[1]; })];
+    rows.forEach(function (r) { inv.push(COLS.map(function (c) { var v = r[c[0]]; return v == null ? "" : v; })); });
+    var sum = [["Field", "Value"], ["Status as of", params.asof], ["Vendor filter", params.vendor || "All"], ["Status filter", params.status || "All"], ["Amount match", params.tol < 0.001 ? "Exact (all decimals)" : "Within ₹" + params.tol],
+      ["Invoices shown", rows.length], ["IFS invoices (vendor scope)", k.total], ["Matched", k.matched], ["Mismatched", k.mismatched], ["Pending filing", k.pending],
+      ["Missing in filing", k.missing], ["Match rate %", k.rate], ["Vendor issues", k.issues], ["Open alerts", k.alerts], ["GST matched", k.gstMatched == null ? "" : k.gstMatched],
+      ["GST awaiting filing", k.gstPending == null ? "" : k.gstPending], ["GST at risk", k.gstRisk == null ? "" : k.gstRisk], ["Filed but not in IFS", k.unbooked], ["Report generated", new Date().toLocaleString()]];
+    var ub = [["Vendor", "Invoice no.", "Date", "GST", "Filed in"]];
+    gstOnly().forEach(function (r) { ub.push([r.vendor, r.invoice_no, r.invoice_date, r.gst == null ? "" : r.gst, r.period]); });
+    var sheets = [{ name: "Summary", rows: sum }, { name: "Invoices", rows: inv }, { name: "Not in IFS", rows: ub }];
+    if (cdnRows.length) { var cd = [["Vendor", "Note no.", "Type", "Date", "Tax", "Filed in"]]; cdnView().forEach(function (r) { cd.push([r.vendor, r.note_no, r.note_type, r.note_date, r.tax == null ? "" : r.tax, r.period]); }); sheets.push({ name: "Credit-debit notes", rows: cd }); }
+    VT.xlsx("ifs-reconciliation-" + params.asof + ".xlsx", sheets);
+  });
+
+  loadPortal();
+  drawAll();
+})();
+</script>
+</body>
+</html>
